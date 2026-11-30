@@ -69,10 +69,10 @@ QNX side (every shell): `source ~/qnx800/qnxsdp-env.sh`
 |---|---|
 | Boot VM (own terminal) | `scripts/run.sh` (user-mode net, forwards 2222, 7001, 7002; Ctrl+A then X to quit) |
 | Build all C for QNX | `scripts/build.sh` → `qcc -Vgcc_ntox86_64 -std=c11 -Wall -Wextra -Werror -O2 ... -o build/qnx/<prog>` (add `-lsocket` for aiproxy, paneld; link `-lcrypto` only if C2 ships) |
-| Deploy | `scripts/deploy.sh armgate armsim` → for each: `ssh -p 2222 root@localhost slay -f <prog>`; `scp -P 2222 build/qnx/<prog> root@localhost:/opt/bridle/`; start it as its user |
-| Host C tests | `gcc -std=c11 -Wall -Wextra -Werror -O2 -Isrc/common src/common/validate.c src/common/fk.c tests/harness/vcheck.c -lm -o build/host/vcheck` |
+| Deploy | `scripts/deploy.sh armgate armsim` → for each: `ssh -p 2222 root@localhost slay -f <prog>`; `scp -P 2222 build/qnx/<prog> root@localhost:/data/bridle/`; start it as its user |
+| Host C tests | `gcc -std=c11 -Wall -Wextra -Werror -O2 -iquote src/common src/common/validate.c src/common/fk.c tests/harness/vcheck.c -lm -o build/host/vcheck` |
 | All tests | `scripts/test.sh` → host C build, `host/.venv/bin/pytest -q tests host/tests`, `cd web && bun test` |
-| Fuzz (S1) | `clang -g -O1 -fsanitize=fuzzer,address -Isrc/common fuzz/fuzz_validate.c src/common/validate.c src/common/fk.c -lm -o build/host/fuzz && build/host/fuzz -max_total_time=600` |
+| Fuzz (S1) | `clang -g -O1 -fsanitize=fuzzer,address -iquote src/common fuzz/fuzz_validate.c src/common/validate.c src/common/fk.c -lm -o build/host/fuzz && build/host/fuzz -max_total_time=600` |
 | Host app | `cd host && .venv/bin/uvicorn bridle_host.app:app --port 8000` |
 | Web | `cd web && bun install && bun run dev` (Vite proxies /ws and /api to :8000); `bun run build` for production |
 | Trace runs | `scripts/trace.sh` then `python3 tools/trace_parse.py traces/raw/*.txt` |
@@ -85,7 +85,7 @@ Running as separate users: start each process with `on -u <uid>:<gid>` (numeric 
 
 A safety-minded subset. Do not claim MISRA compliance; say "follows a MISRA-inspired subset".
 
-1. C11. `-Wall -Wextra -Werror` on gcc and qcc. No warnings suppressed without a comment. QNX sources that use POSIX calls start with `#define _POSIX_C_SOURCE 200809L` before any include (with -std=c11 the QNX headers hide getuid, close and friends; D-20). validate.c and fk.c need no POSIX.
+1. C11. `-Wall -Wextra -Werror` on gcc and qcc. Include src/common with `-iquote src/common`, never `-I`: our limits.h would shadow the system <limits.h> that QNX headers need. No warnings suppressed without a comment. QNX sources that use POSIX calls start with `#define _POSIX_C_SOURCE 200809L` before any include (with -std=c11 the QNX headers hide getuid, close and friends; D-20). validate.c and fk.c need no POSIX.
 2. **validate.c is pure.** No globals, no static mutable state, no malloc, no I/O, no clock, no QNX headers. Time comes in as an argument. It must build with gcc on Linux.
 3. Shape of the core API (adjust names, keep the shape):
    ```c

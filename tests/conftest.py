@@ -19,7 +19,7 @@ def build_vcheck() -> Path:
     srcs = sorted(str(p) for p in COMMON.glob("*.c"))
     cmd = [
         "gcc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
-        f"-I{COMMON}", *srcs, str(ROOT / "tests" / "harness" / "vcheck.c"),
+        "-iquote", str(COMMON), *srcs, str(ROOT / "tests" / "harness" / "vcheck.c"),
         "-lm", "-o", str(VCHECK),
     ]
     subprocess.run(cmd, check=True)

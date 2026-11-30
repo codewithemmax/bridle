@@ -14,7 +14,7 @@ if [ -f src/common/validate.c ] && [ -f tests/harness/vcheck.c ]; then
     srcs=(src/common/*.c)
     shopt -u nullglob
     echo "== gcc vcheck"
-    gcc -std=c11 -Wall -Wextra -Werror -O2 -Isrc/common "${srcs[@]}" tests/harness/vcheck.c -lm -o build/host/vcheck
+    gcc -std=c11 -Wall -Wextra -Werror -O2 -iquote src/common "${srcs[@]}" tests/harness/vcheck.c -lm -o build/host/vcheck
     ran=$((ran + 1))
 else
     echo "SKIPPED gcc vcheck (src/common/validate.c or tests/harness/vcheck.c not written yet)"

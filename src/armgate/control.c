@@ -1,0 +1,128 @@
+/* control.c: armgate's command path. Runs validate.c on each line under the
+ * lock, applies the verdict to the motion state and formats the state line. */
+#define _QNX_SOURCE
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#include "armgate.h"
+
+uint64_t armgate_now_ms(void)
+{
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
+        return 0;
+    }
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
+}
+
+void armgate_init(armgate_t *g, uint64_t now_ms)
+{
+    static const float rest[LIM_NJOINTS] = ARMGATE_REST_J;
+    memset(g, 0, sizeof(*g));
+    (void)pthread_mutex_init(&g->lock, NULL);
+    gate_init(&g->st, rest, now_ms); /* starts in HOLD (D-24) */
+    for (int k = 0; k < LIM_NJOINTS; k++) {
+        g->start[k] = rest[k];
+        g->target[k] = rest[k];
+    }
+    g->frac = 1.0f;
+    (void)snprintf(g->last, sizeof(g->last), "-");
+}
+
+/* Stop where the arm is now (D-25). Caller holds the lock. */
+static void stop_here(armgate_t *g)
+{
+    for (int k = 0; k < LIM_NJOINTS; k++) {
+        g->start[k] = g->st.j[k];
+        g->target[k] = g->st.j[k];
+    }
+    g->move_ms = 0;
+    g->frac = 1.0f;
+}
+
+static void apply_verdict(armgate_t *g, const verdict_t *v, uint64_t now_ms)
+{
+    switch (v->action) {
+    case ACT_MOVE:
+        for (int k = 0; k < LIM_NJOINTS; k++) {
+            g->start[k] = g->st.j[k];
+            g->target[k] = v->target[k];
+        }
+        g->move_start_ms = now_ms;
+        g->move_ms = v->duration_ms;
+        g->frac = 0.0f;
+        break;
+    case ACT_GRIP:
+        g->grip_target = v->grip;
+        break;
+    case ACT_STOP:
+    case ACT_ESTOP:
+        stop_here(g);
+        break;
+    default:
+        break;
+    }
+}
+
+/* Pull "seq=N" out of a reply for the last= field. */
+static unsigned long reply_seq(const char *reply)
+{
+    const char *p = strstr(reply, "seq=");
+    return (p != NULL) ? strtoul(p + 4, NULL, 10) : 0ul;
+}
+
+void armgate_command(armgate_t *g, gate_path_t path, const char *line, char *reply,
+                     size_t reply_size)
+{
+    verdict_t v;
+    gate_state_t next;
+    uint64_t now = armgate_now_ms();
+
+    if (pthread_mutex_lock(&g->lock) != 0) {
+        (void)snprintf(reply, reply_size, "REJ seq=0 rule=R-FMT-01 msg=\"gate busy\"");
+        return;
+    }
+    gate_check(&g->st, path, line, now, &v, &next);
+    g->st = next;
+    if (v.ok) {
+        apply_verdict(g, &v, now);
+        g->n_ok++;
+        (void)snprintf(g->last, sizeof(g->last), "OK:-:%lu", reply_seq(v.reply));
+    } else {
+        g->n_rej++;
+        (void)snprintf(g->last, sizeof(g->last), "REJ:%s:%lu", v.rule, reply_seq(v.reply));
+    }
+    (void)pthread_mutex_unlock(&g->lock);
+    (void)snprintf(reply, reply_size, "%s", v.reply);
+}
+
+static const char *mode_name(gate_mode_t m)
+{
+    switch (m) {
+    case MODE_ARMED: return "ARMED";
+    case MODE_HOLD: return "HOLD";
+    default: return "FAULT";
+    }
+}
+
+size_t armgate_snapshot(armgate_t *g, char *buf, size_t size)
+{
+    int n;
+    if (pthread_mutex_lock(&g->lock) != 0) {
+        n = snprintf(buf, size, "ST mode=FAULT\n");
+    } else {
+        n = snprintf(buf, size,
+                     "ST tick=%u mode=%s j=%.1f,%.1f,%.1f,%.1f g=%.1f hb=%lld jit=%u jmax=%u "
+                     "miss=%u ok=%u rej=%u last=%s frac=%.2f\n",
+                     g->tick, mode_name(g->st.mode), (double)g->st.j[0], (double)g->st.j[1],
+                     (double)g->st.j[2], (double)g->st.j[3], (double)g->st.grip, -1LL, g->jit_us,
+                     g->jmax_us, g->miss, g->n_ok, g->n_rej, g->last, (double)g->frac);
+        (void)pthread_mutex_unlock(&g->lock);
+    }
+    if (n < 0) {
+        return 0;
+    }
+    return ((size_t)n < size) ? (size_t)n : size - 1;
+}

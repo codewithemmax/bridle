@@ -1,0 +1,48 @@
+/* armgate.h: shared state of the gate process (resource manager, tick thread).
+ * Every field is guarded by armgate_t.lock. */
+#ifndef BRIDLE_ARMGATE_H
+#define BRIDLE_ARMGATE_H
+
+#include <pthread.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "validate.h"
+
+/* Pose at start-up: yawed to her right, clear of her and the table. */
+#define ARMGATE_REST_J {-90.0f, 30.0f, -60.0f, 0.0f}
+
+#define ARMGATE_LAST_MAX 40
+#define ARMGATE_STATE_MAX 256
+
+typedef struct {
+    pthread_mutex_t lock;
+    gate_state_t st;          /* rule state; st.j is the current setpoint */
+    float start[LIM_NJOINTS]; /* where the current move began */
+    float target[LIM_NJOINTS];
+    uint64_t move_start_ms;
+    uint32_t move_ms;         /* 0 when not moving */
+    float grip_target;
+    uint32_t tick;
+    uint32_t n_ok;
+    uint32_t n_rej;
+    char last[ARMGATE_LAST_MAX]; /* e.g. "REJ:R-ZONE-02:44" */
+    float frac;                  /* fraction of the current move done */
+    uint32_t jit_us;             /* last tick lateness */
+    uint32_t jmax_us;            /* worst tick lateness */
+    uint32_t miss;               /* tick overruns */
+} armgate_t;
+
+/* control.c */
+void armgate_init(armgate_t *g, uint64_t now_ms);
+uint64_t armgate_now_ms(void);
+/* Check one line and act on the verdict. Writes the reply line (no newline). */
+void armgate_command(armgate_t *g, gate_path_t path, const char *line, char *reply,
+                     size_t reply_size);
+/* Format the /dev/arm/state line (with a trailing newline). Returns its length. */
+size_t armgate_snapshot(armgate_t *g, char *buf, size_t size);
+
+/* resmgr.c */
+int armgate_resmgr_run(armgate_t *g);
+
+#endif /* BRIDLE_ARMGATE_H */

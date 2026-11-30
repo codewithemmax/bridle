@@ -12,6 +12,11 @@
 /* Pose at start-up: yawed to her right, clear of her and the table. */
 #define ARMGATE_REST_J {-90.0f, 30.0f, -60.0f, 0.0f}
 
+#define ARMGATE_TICK_PRIO 70 /* SCHED_FIFO, above the unprivileged maximum */
+#define ARMGATE_TICK_US LIM_TICK_US
+#define ARMGATE_DEADLINE_US LIM_TICK_DEADLINE_US
+#define ARMGATE_DL_RUN LIM_DL_RUN
+
 #define ARMGATE_LAST_MAX 40
 #define ARMGATE_STATE_MAX 256
 
@@ -31,6 +36,7 @@ typedef struct {
     uint32_t jit_us;             /* last tick lateness */
     uint32_t jmax_us;            /* worst tick lateness */
     uint32_t miss;               /* tick overruns */
+    uint32_t overrun_run;        /* overruns in a row, for R-DL-01 */
 } armgate_t;
 
 /* control.c */
@@ -41,6 +47,17 @@ void armgate_command(armgate_t *g, gate_path_t path, const char *line, char *rep
                      size_t reply_size);
 /* Format the /dev/arm/state line (with a trailing newline). Returns its length. */
 size_t armgate_snapshot(armgate_t *g, char *buf, size_t size);
+
+/* Tick-side rule checks (watchdog). Caller holds the lock. */
+void armgate_tick_checks(armgate_t *g, uint64_t now_ms);
+
+/* tick.c */
+int armgate_tick_start(armgate_t *g);
+void armgate_hold(armgate_t *g, const char *rule); /* caller holds the lock */
+
+/* motor.c: exchange one setpoint with the motor. 0 on success. */
+int motor_exchange(const float sp[LIM_NJOINTS], float grip, float pos[LIM_NJOINTS],
+                   float *grip_out);
 
 /* resmgr.c */
 int armgate_resmgr_run(armgate_t *g);

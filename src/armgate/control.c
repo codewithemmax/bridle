@@ -98,6 +98,13 @@ void armgate_command(armgate_t *g, gate_path_t path, const char *line, char *rep
     (void)snprintf(reply, reply_size, "%s", v.reply);
 }
 
+void armgate_tick_checks(armgate_t *g, uint64_t now_ms)
+{
+    /* R-WDG-01 arrives in T-1.9. */
+    (void)g;
+    (void)now_ms;
+}
+
 static const char *mode_name(gate_mode_t m)
 {
     switch (m) {

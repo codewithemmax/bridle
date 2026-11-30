@@ -1,5 +1,5 @@
-/* main.c: armgate entry point. Sets up the gate state in HOLD and serves
- * /dev/arm. The tick thread and watchdog arrive in T-1.8 and T-1.9. */
+/* main.c: armgate entry point. Sets up the gate state in HOLD, starts the
+ * 10 ms tick thread at FIFO 70 and serves /dev/arm. */
 #define _QNX_SOURCE
 #include <stdio.h>
 
@@ -10,6 +10,10 @@ static armgate_t s_gate;
 int main(void)
 {
     armgate_init(&s_gate, armgate_now_ms());
+    if (armgate_tick_start(&s_gate) != 0) {
+        fprintf(stderr, "armgate: cannot start the tick thread\n");
+        return 1;
+    }
     if (armgate_resmgr_run(&s_gate) != 0) {
         fprintf(stderr, "armgate: resource manager failed to start\n");
         return 1;

@@ -53,7 +53,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 - [x] T-1.5 R-SEQ-01, R-RATE-01, R-AUTH-01, R-WDG-02 (mode)
 - [x] T-1.6 fk.c and R-ZONE-01/02/03 with 16 sampled points; test_fk.py
 - [x] T-1.7 armgate resource manager: /dev/arm/cmd (write line, read reply), /dev/arm/state, /dev/arm/admin, per-OCB replies, mode bits
-- [ ] T-1.8 Tick thread: 10 ms timer pulse, FIFO 70, rate-limited interpolation, tick stats, R-DL-01
+- [x] T-1.8 Tick thread: 10 ms timer pulse, FIFO 70, rate-limited interpolation, tick stats, R-DL-01
 - [ ] T-1.9 Heartbeat watchdog R-WDG-01 (HOLD), RESUME and ESTOP on admin; start in HOLD
 - [ ] T-1.10 armsim: /dev/motor (gate only), setpoint MsgSend, 30 ms brake watchdog, /dev/motor/state
 - [ ] T-1.11 Trace user events 100, 101, 102
@@ -248,3 +248,4 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | U-02 review | Claude Code | src/common/validate.c, limits.h, rules.h, tests/harness/vcheck.c, tests/test_rules.py | /code-review medium: fixed STOP seq lockout, strict decimal number grammar, admin verbs always reach R-AUTH-01, CRLF accepted, eps per unit, MSG_WDG_02_FAULT in rules.h, @hex rejects odd length and NUL. 176 passed; qcc clean. Not changed: em dashes in owner's docs/design-handoff.md and docs/design.md (source text, owner to decide). |
 | 2026-12-01 | T-0.8 fixes | Claude Code | scripts/build.sh, test.sh, deploy.sh, tests/conftest.py, context/4 | -iquote src/common (limits.h shadowed <limits.h>); deploy to /data/bridle with wait, rename and on -d; deploy over a running armgate verified twice |
 | 2026-11-30 | T-1.7 | Claude Code | src/armgate/armgate.h, control.c, resmgr.c, main.c | qcc -Werror clean; live in VM: ls -l /dev/arm shows admin 0600, cmd 0660, state 0444; HOLD refuses MOVE (R-WDG-02), RESUME then MOVE OK; ZONE-01, SEQ-01, AUTH-01 (cmd and admin), GRIP-01, FMT-01 replies correct; two clients get their own replies; 200-byte write, NUL byte FMT-01; CRLF OK; state is read-only |
+| 2026-11-30 | T-1.8 | Claude Code | src/armgate/tick.c, motor.c, armgate.h, control.c, main.c, src/common/limits.h | pidin: tick thread 70f; idle 2 s miss=0 jmax 1758 us; MOVE to cup over 2000 ms tracked frac 0 to 1, ends exactly on target; STOP mid-move freezes the joints; first build held on R-DL-01 because the release grid was anchored before timer_settime, fixed by anchoring on the first pulse (measured in QEMU, relative behaviour only) |

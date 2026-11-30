@@ -29,6 +29,12 @@
 /* Watchdog. */
 #define LIM_HB_TIMEOUT_MS 300u
 
+/* Control tick and R-DL-01: a tick must finish 2 ms after its release;
+ * three overruns in a row hold the arm. */
+#define LIM_TICK_US 10000
+#define LIM_TICK_DEADLINE_US 2000u
+#define LIM_DL_RUN 3u
+
 /* R-FMT-02 coarse ranges (D-18). */
 #define LIM_FMT_ANGLE_ABS (1000.0f)
 #define LIM_FMT_T_MIN_MS 1u

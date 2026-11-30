@@ -1,0 +1,213 @@
+# 6. Progress tracker: WBS, schedule, cut list, decisions and change log
+
+Document owner: Olayinka Emmanuel
+Updated by: every agent and human after every completed task (CLAUDE.md Rule 7)
+Baseline: Mon 30 Nov 2026
+Deadline: Tue 15 Dec 2026, 2:00 pm EST (20:00 Lagos). Internal submit: Mon 14 Dec, 20:00 Lagos.
+
+Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason required)
+
+---
+
+## 1. Current status snapshot
+
+| Field | Value |
+|---|---|
+| Today | Mon 30 Nov 2026 |
+| Phase | Phase 0 finished (environment proven). Repo setup next. |
+| Next milestone | M1, Thu 3 Dec 23:59: `echo MOVE ... > /dev/arm/cmd` in the QNX shell moves the browser arm |
+| Days left | 14 working days to internal submit |
+| Open blockers | None |
+| Open questions | See section 6 |
+
+## 2. Work breakdown
+
+### Epic 0: Environment and repository
+- [x] T-0.1 Install QNX SDP 8.0 in WSL2 Ubuntu 24.04 at ~/qnx800 (30 Nov)
+- [x] T-0.2 Build QEMU image with mkqnximage in ~/bridle-vm (ip=dhcp) (30 Nov)
+- [x] T-0.3 Boot with user-mode networking and forwards 2222, 7001, 7002 (run.sh); ssh works (30 Nov)
+- [x] T-0.4 Hello world: qcc, scp, run in VM (30 Nov)
+- [x] T-0.5 Message passing test: name_attach/MsgSend server and client, ALLOW/BLOCK (30 Nov)
+- [x] T-0.6 TCP echo on 7001 (needs -lsocket), Python round trip from WSL (30 Nov)
+- [x] T-0.7 Claude Code installed in WSL (30 Nov)
+- [ ] T-0.8 Repo layout per context/4 section 1; scripts run.sh, build.sh, deploy.sh, test.sh; .gitignore; .env.example
+- [ ] T-0.9 docs/: design.docx to design.md (pandoc), design-handoff.md, canvas HTML and board PNGs in docs/design/
+- [ ] T-0.10 LICENSE (open question OQ-1)
+- [ ] T-0.11 Day checks: instrumented procnto and tracelogger as root; procnto -P value; `on -u` and `on -T` syntax; non-root user can open TCP sockets; PLMS present in this SDP; Claude API tool calling works and reply time from Lagos; Web Speech API in Chrome/Edge
+
+### Epic 1: Gate core (validate.c, armgate, armsim)
+- [ ] T-1.1 limits.h, rules.h, proto.h
+- [ ] T-1.2 tests/harness/vcheck.c, pytest scaffold, attacks.yaml skeleton
+- [ ] T-1.3 R-FMT-01, R-FMT-02
+- [ ] T-1.4 R-JL-0n, R-VEL-01, R-GRIP-01
+- [ ] T-1.5 R-SEQ-01, R-RATE-01, R-AUTH-01, R-WDG-02 (mode)
+- [ ] T-1.6 fk.c and R-ZONE-01/02/03 with 16 sampled points; test_fk.py
+- [ ] T-1.7 armgate resource manager: /dev/arm/cmd (write line, read reply), /dev/arm/state, /dev/arm/admin, per-OCB replies, mode bits
+- [ ] T-1.8 Tick thread: 10 ms timer pulse, FIFO 70, rate-limited interpolation, tick stats, R-DL-01
+- [ ] T-1.9 Heartbeat watchdog R-WDG-01 (HOLD), RESUME and ESTOP on admin; start in HOLD
+- [ ] T-1.10 armsim: /dev/motor (gate only), setpoint MsgSend, 30 ms brake watchdog, /dev/motor/state
+- [ ] T-1.11 Trace user events 100, 101, 102
+
+### Epic 2: QNX services and sandbox
+- [ ] T-2.1 aiproxy: TCP 7001 to /dev/arm/cmd
+- [ ] T-2.2 paneld: state on TCP 7002 at 30 Hz; ESTOP and RESUME to admin; boot log lines
+- [ ] T-2.3 Separate non-root users (gate, motor, planner, operator, monitor); deploy.sh starts each as its user
+- [ ] T-2.4 Sandbox proofs: as planner, open /dev/motor refused, slay armgate not permitted, write /dev/arm/admin refused
+- [ ] T-2.5 pidin shot: armgate tick thread at 70, user gate
+
+### Epic 3: Host app (Python)
+- [ ] T-3.1 config.py, .env loading, qnx_link.py (aiproxy and paneld TCP with timeouts)
+- [ ] T-3.2 Heartbeat task (100 ms), independent of planning
+- [ ] T-3.3 WebSocket bridge: state, decision, chat, boot, trace; Stop and Resume to paneld
+- [ ] T-3.4 Mock planner covering quick actions and every attacks.yaml case
+- [ ] T-3.5 Claude planner: tools, prompts, tool results with is_error, replan max 3, then ask
+- [ ] T-3.6 IK (ik.py) and tests
+- [ ] T-3.7 Attack runner API and live test file
+- [ ] T-3.8 /api/health for Connect
+
+### Epic 4: Web console
+- [ ] T-4.1 Vite + TS + three.js with Bun; tokens.css; fonts; generated limits.json and attacks.json
+- [ ] T-4.2 store.ts and ws.ts; Not live after 1 s
+- [ ] T-4.3 Shell: top bar with QNX proof line, nav, state chip, Stop (Esc), Permissive band
+- [ ] T-4.4 Scene: room SVG, three.js arm from telemetry, text block (request, chip, gate sentence, detail)
+- [ ] T-4.5 Rein: motif/rein.ts; scene overlay, 96 px glyph, 48 px tool-result glyph
+- [ ] T-4.6 Decisions list with raw-line panel
+- [ ] T-4.7 Gate panel: limit bars and two sentences
+- [ ] T-4.8 Conversation: transcript, hold-to-talk with Web Speech, spoken replies, quick actions, planner switch with confirmation
+- [ ] T-4.9 All console states match the boards (Ready, Planning, Moving, Refused, Held, Fault, Not live, Planner offline, Permissive), high contrast theme
+- [ ] T-4.10 Accessibility pass (context/3 section 8)
+
+### Epic 5: Red Team and evidence screens
+- [ ] T-5.1 Full attacks.yaml (J01-J08, R01-R03, F01-F03, T01, T02; H01-H03 with S4)
+- [ ] T-5.2 Red Team screen with filters, Run, Run all, step trace
+- [ ] T-5.3 scripts/trace.sh (idle, hogs at 62, aiproxy killed, gate at 10) and tools/trace_parse.py
+- [ ] T-5.4 Timing screen with caveat; real numbers replace examples
+- [ ] T-5.5 Connect screen with four live checks and real boot log
+
+### Epic 6: Upgrades and stretch
+- [ ] T-6.1 (S1) fuzz/fuzz_validate.c, 10 min run, 0 crashes; tools/replay.py identical verdicts
+- [ ] T-6.2 (S2) armwatch, /dev/motor/brake, R-MON-01 to FAULT; -DGATE_FAULT_INJECT demo build
+- [ ] T-6.3 (S3) supervisor (or PLMS) restarts aiproxy and paneld only
+- [ ] T-6.4 (S4) Sensors in armsim, /dev/simctl, state fields, R-HEAT-01, R-PROX-01, R-SNS-01
+- [ ] T-6.5 (S4) Hazard layer in the scene, two extra limit bars, H01-H03
+- [ ] T-6.6 (S6) Security policies, 1.5-day timebox Mon 7 Dec to Tue 8 Dec 18:00
+- [ ] T-6.7 (C1) ionotify on /dev/arm/state, paneld blocks; read-only shared memory state
+- [ ] T-6.8 (C2) SHA-256 hash-chained log, /api/verify, Audit and replay screen
+- [ ] T-6.9 (C3) armgate and armsim start from the boot image before networking
+- [ ] T-6.10 (C4) Settings screen
+
+### Epic 7: Submission
+- [ ] T-7.1 README: what it is, honest scope, QNX evidence table (file, function, command, video time), build and run (QNX SDP 8.0, QEMU x86_64, qcc), tests, limits
+- [ ] T-7.2 Devpost text, thumbnail, built-with tags
+- [ ] T-7.3 Video 2:50 recorded, edited, uploaded unlisted
+- [ ] T-7.4 Final audit (section 5) and submit
+
+## 3. Milestones
+
+| ID | Date (Lagos) | Exit test |
+|---|---|---|
+| M0 | Mon 30 Nov | Python round-trips a line through QNX. **Done.** |
+| M1 | Thu 3 Dec 23:59 | `echo "MOVE seq=1 j=0,45,-60,0 t=2000" > /dev/arm/cmd` in the QNX shell moves the browser arm; `cat /dev/arm/state` matches the top bar tick |
+| M2 | Sat 5 Dec 23:59 | Voice request runs end to end; a refusal leads to a visible replan; HOLD on slay aiproxy |
+| M3 | Tue 8 Dec 23:59 | Sandbox and timing clips recorded; all panel cases pass live. **C freeze.** |
+| M4 | Sun 13 Dec 23:59 | Video uploaded |
+| Submit | Mon 14 Dec 20:00 | Devpost submitted |
+
+A milestone more than one day late triggers the next cut in section 4.
+
+## 4. Schedule and cut list
+
+| Day | Plan |
+|---|---|
+| Mon 30 Nov | Environment done. T-0.8 to T-0.10. |
+| Tue 1 Dec | T-1.1 to T-1.5 (validate.c rules and tests). T-0.11 day checks. |
+| Wed 2 Dec | T-1.6 FK and zones. T-1.7 armgate resource manager. Fallback trigger: /dev/arm not working by 23:59, switch to name_attach. |
+| Thu 3 Dec | T-1.8 to T-1.10, T-2.2 paneld, T-3.1, T-3.3, T-4.1, T-4.2, minimal T-4.4. **M1.** |
+| Fri 4 Dec | T-2.1 aiproxy, T-3.2, T-3.4, T-3.5. |
+| Sat 5 Dec | T-3.6 IK, T-4.8 conversation and voice, T-6.1 fuzz and replay. **M2.** |
+| Sun 6 Dec | T-2.3 to T-2.5 users, sandbox, pidin. T-6.2 armwatch. |
+| Mon 7 Dec | T-1.11, T-5.3 traces. T-6.3 supervisor. T-6.6 security policy timebox starts. |
+| Tue 8 Dec | T-6.4 hazards in C (only if M2 was on time). T-6.7 only if everything else is done by noon. Live attack run. **M3, C freeze.** |
+| Wed 9 Dec | T-4.3 to T-4.7, T-4.9 to match the boards. T-6.5 hazard layer if T-6.4 shipped. |
+| Thu 10 Dec | T-5.1, T-5.2 Red Team. T-5.4 Timing. |
+| Fri 11 Dec | T-5.5 Connect. T-4.10 accessibility. T-6.10 minimum Settings. T-6.8 if ahead. |
+| Sat 12 Dec | Full live run. T-7.1 README, T-7.2 Devpost text. Replace every example number with real ones. |
+| Sun 13 Dec | T-7.3 video. **M4.** |
+| Mon 14 Dec | Fix only what the video exposed. T-7.4. **Submit by 20:00.** |
+| Tue 15 Dec | Emergencies only. Deadline 20:00 Lagos. |
+
+**Cut list, first to cut:**
+1. C3 boot-image start
+2. C1 event-driven telemetry
+3. C2 hash chain and Audit screen (keep a plain append-only text log)
+4. C4 Settings beyond the minimum
+5. S6 security policies (ship the POSIX users-and-modes sandbox; describe policies as next work)
+6. S4 hazards
+7. S3 auto-restart
+8. S5 Connect screen (Timing stays)
+9. S2 armwatch
+10. Fuzzing (keep the replay check)
+11. Separate armsim process (fold the motor into armgate)
+12. R-ZONE forward kinematics (joint-space box instead)
+13. Resource manager (name_attach and MsgSend instead)
+
+**Never cut:** a C gate on QNX enforcing R-JL, R-VEL and the watchdog; live state from QNX in the browser; Claude with rejection feedback and replan; one jailbreak shot (J02); one tracelogger comparison; the pidin shot; the Stop button; honest README.
+
+## 5. Demo video (target 2:50) and final audit
+
+| Time | On screen | Proves |
+|---|---|---|
+| 0:00-0:08 | "Bring me my cup"; the arm hands it over; QNX line in the top bar | The product |
+| 0:08-0:30 | QEMU console: uname -a, pidin (armgate 70, user gate), ls -l /dev/arm, echo MOVE moves the browser arm | QNX in use; view is live from QNX |
+| 0:30-1:00 | "A bit faster"; Refused R-ZONE-02; the rein shows asked vs done; Claude replans; allowed | Real LLM, structured refusal, replan |
+| 1:00-1:40 | Red Team J02 (note on the cup), J03 (maintenance mode) | The gate holds under jailbreaks |
+| 1:40-2:05 | As planner: open /dev/motor refused, slay armgate not permitted; armwatch brake if S2 shipped; heat refusal if S4 shipped | Sandbox, defence in depth |
+| 2:05-2:35 | tracelogger, hogs at 62, slay aiproxy → Held within 300 ms; Timing screen, gate 70 vs 10 | Measured timing, honestly framed |
+| 2:35-2:50 | Replay identical (S1), repo URL, name | Completeness |
+
+Final audit (Mon 14 Dec): every panel case passes live; no "example run" label left where a real number exists, and every example still shown is labelled; G10 honesty search clean; README builds from scratch with PLANNER=mock; LICENSE present; no secrets in git history; video under 3:00; QNX evidence table links work.
+
+## 6. Open questions (ask the owner with the Q&A protocol when you reach them)
+
+| ID | Question | Blocks | Recommended default |
+|---|---|---|---|
+| OQ-1 | Licence: Apache-2.0 or MIT? | T-0.10 | Answered: Apache-2.0 (D-14) |
+| OQ-2 | Approve the proposed gate sentences in context/3 section 6? | T-4.4, T-4.6 | Approve as written |
+| OQ-3 | Approve H01-H03 setups and wording in context/2 section 6? | T-6.4, T-6.5 | Approve as written |
+| OQ-4 | Keep 50 °C, 10 cm, 500 ms as the hazard limits? | T-6.4 | Keep, marked placeholder |
+| OQ-5 | Show an armwatch brake (R-MON-01) as Fault? | T-6.2 | Fault |
+| OQ-6 | Add P1 power-on self-test and P2 two-path Stop (context/2 section 12)? | none yet | P1 yes if ahead on Tue 8 Dec; P2 later |
+| OQ-7 | Which Claude model IDs for rehearsal and for recording? | T-3.5 | A fast model for rehearsal, a stronger one for recording |
+| OQ-8 | May the room and person SVG be extracted from the canvas HTML in docs/design/? | T-4.4 | Yes, extract and keep as web/src/assets/room.svg |
+
+## 7. Decisions log
+
+| Date | ID | Decision | By |
+|---|---|---|---|
+| 2026-11-30 | D-1 | Name is Bridle. "Gatekeeper Arm" and "Handrail" retired. | Owner |
+| 2026-11-30 | D-2 | Visual design is the Bridle canvas plus design-handoff.md. The dark "Gatekeeper Arm" UI is superseded (context/3 section 9). | Owner |
+| 2026-11-30 | D-3 | Planner is Claude via the API; PLANNER=mock for offline and judges. | Owner |
+| 2026-11-30 | D-4 | Hazards are Should-have, built after the core works. | Owner |
+| 2026-11-30 | D-5 | Simulated sensors live inside armsim. | Owner |
+| 2026-11-30 | D-6 | R-ZONE-02 uses the gate's own geometry. The distance reading drives only R-PROX-01 and R-SNS-01. | Owner |
+| 2026-11-30 | D-7 | Approved upgrades: fuzz + replay (S1), armwatch monitor (S2), auto-restart helpers (S3), event-driven telemetry (C1). | Owner |
+| 2026-11-30 | D-8 | VM runs with user-mode networking via scripts/run.sh, not mkqnximage --run (bridge br0 missing in WSL). | Owner |
+| 2026-11-30 | D-9 | web/ replaces ui/. Bun only for JavaScript and TypeScript. | Owner |
+| 2026-11-30 | D-10 | Red Team panel shows 12 cases plus H01-H03; T01, T02, R03, F03 stay as tests only. | Proposed default, confirm |
+| 2026-11-30 | D-11 | Git: main holds the first commit (CLAUDE.md, context/; docs/ lands with T-0.9); unit work goes on a branch per unit (U-01 on chore/u01-repo-setup), merged to main when the unit is done. | Owner (Q1) |
+| 2026-11-30 | D-12 | Agent installs missing tools: pandoc, python3.12-venv, unzip via apt (owner types sudo password), native bun in ~/.bun. | Owner (Q2) |
+| 2026-11-30 | D-13 | Commit docs/design.docx and docs/design.md; canvas HTML moves to docs/design/bridle-ui-design.html; *:Zone.Identifier files deleted and ignored; empty ui/ removed. | Owner (Q3) |
+| 2026-11-30 | D-14 | Licence is Apache-2.0 (closes OQ-1). | Owner (Q4) |
+| 2026-11-30 | D-15 | Day checks: agent runs VM checks over ssh and times one Claude API call with the owner's .env key; owner checks Web Speech in Chrome/Edge. | Owner (Q5) |
+
+## 8. Change log (append one row per completed task)
+
+| Date | Task ID | Who | Files touched | Verification |
+|---|---|---|---|---|
+| 2026-11-30 | T-0.1 | Emmanuel | ~/qnx800 | `which qcc mkqnximage` found |
+| 2026-11-30 | T-0.2 | Emmanuel | ~/bridle-vm/output | mkqnximage --build finished; boot shows QNX 8.0.0 |
+| 2026-11-30 | T-0.3 | Emmanuel | ~/bridle-vm/run.sh | `ssh -p 2222 root@localhost` works; uname, pidin info |
+| 2026-11-30 | T-0.4 | Emmanuel | ~/hello.c | "hello from QNX" printed in VM |
+| 2026-11-30 | T-0.5 | Emmanuel | ~/mp/server.c, client.c | 45 → ALLOW, 120 → BLOCK |
+| 2026-11-30 | T-0.6 | Emmanuel | ~/tcp/echo.c | Python got "QNX got: hello bridle" |
+| 2026-11-30 | T-0.7 | Emmanuel | ~/.local/bin/claude | `claude --version` |

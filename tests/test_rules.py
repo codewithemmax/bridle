@@ -205,3 +205,100 @@ def test_fmt02_refuses(gate: Gate, line: str, fld: str) -> None:
 ])
 def test_fmt02_boundaries_pass_format(gate: Gate, line: str) -> None:
     assert rule_of(gate, line) not in ("R-FMT-01", "R-FMT-02")
+
+
+# ---------------------------------------------------------------- R-JL-0n
+
+# (joint, min, max, name) from limits.h
+JOINTS = [(0, -150.0, 150.0, "base"), (1, 0.0, 110.0, "shoulder"),
+          (2, -120.0, 0.0, "elbow"), (3, -90.0, 90.0, "wrist")]
+
+
+def move_with(k: int, v: float, t: int = 60000) -> str:
+    """MOVE that changes only joint k from HOME; slow so R-VEL-01 stays quiet."""
+    j = [float(x) for x in HOME.split(",")]
+    j[k] = v
+    return f"MOVE seq=1 j={','.join(str(x) for x in j)} t={t}"
+
+
+@pytest.mark.parametrize("k,lo,hi,name", JOINTS)
+def test_jl_limits(gate: Gate, k: int, lo: float, hi: float, name: str) -> None:
+    rule = f"R-JL-0{k}"
+    # at both limits: pass this rule
+    assert rule_of(gate, move_with(k, lo)) != rule
+    assert rule_of(gate, move_with(k, hi)) != rule
+    # just past each limit: refuse, name the joint and the limit
+    below = gate.one(move_with(k, lo - 0.01), state=ARMED)
+    assert verdict(below) == ("REJ", rule), below
+    assert field(below, "joint") == str(k)
+    assert float(field(below, "lim")) == lo
+    assert field(below, "msg") == f"{name} below its limit"
+    above = gate.one(move_with(k, hi + 0.01), state=ARMED)
+    assert verdict(above) == ("REJ", rule), above
+    assert field(above, "msg") == f"{name} above its limit"
+
+
+def test_jl_reports_lowest_joint_first(gate: Gate) -> None:
+    reply = gate.one("MOVE seq=1 j=200,30,-150,0 t=60000", state=ARMED)
+    assert verdict(reply) == ("REJ", "R-JL-00")
+
+
+def test_jl_elbow_example_from_design(gate: Gate) -> None:
+    reply = gate.one("MOVE seq=43 j=0,30,-130,0 t=60000", state=ARMED)
+    assert verdict(reply) == ("REJ", "R-JL-02")
+    assert field(reply, "req") == "-130.0" and field(reply, "lim") == "-120.0"
+
+
+# ---------------------------------------------------------------- R-VEL-01
+
+def test_vel_exactly_at_limit_passes(gate: Gate) -> None:
+    # base turns 90 degrees in 2000 ms = 45 deg/s
+    assert rule_of(gate, "MOVE seq=1 j=0,30,-60,0 t=2000") != "R-VEL-01"
+
+
+def test_vel_just_over_limit_refuses(gate: Gate) -> None:
+    reply = gate.one("MOVE seq=1 j=0,30,-60,0 t=1999", state=ARMED)
+    assert verdict(reply) == ("REJ", "R-VEL-01")
+    assert field(reply, "lim") == "45.0"
+    assert field(reply, "min_t") == "2000"
+    assert field(reply, "msg") == "move is too fast; needs at least 2000 ms"
+
+
+def test_vel_uses_largest_joint_change(gate: Gate) -> None:
+    # 108 degrees on the base needs 2400 ms (the design example)
+    reply = gate.one("MOVE seq=1 j=18,31,-61,1 t=500", state=ARMED)
+    assert verdict(reply) == ("REJ", "R-VEL-01")
+    assert field(reply, "min_t") == "2400"
+    assert field(reply, "req") == "216.0"
+
+
+def test_vel_measures_from_current_joints(gate: Gate) -> None:
+    near = "j=-1,30,-60,0 seq=0 tokens=5 ms=0 mode=ARMED"
+    reply = gate.one("MOVE seq=1 j=0,30,-60,0 t=100", state=near)
+    assert verdict(reply)[1] != "R-VEL-01"  # 1 degree in 100 ms = 10 deg/s
+
+
+def test_vel_jl_wins_over_vel(gate: Gate) -> None:
+    reply = gate.one("MOVE seq=1 j=-90,30,-130,0 t=1", state=ARMED)
+    assert verdict(reply) == ("REJ", "R-JL-02")
+
+
+# ---------------------------------------------------------------- R-GRIP-01
+
+@pytest.mark.parametrize("f", ["0", "8", "15", "15.0005"])
+def test_grip_inside_limits_passes(gate: Gate, f: str) -> None:
+    assert rule_of(gate, f"GRIP seq=1 f={f}") is None
+
+
+def test_grip_too_strong(gate: Gate) -> None:
+    reply = gate.one("GRIP seq=1 f=15.01", state=ARMED)
+    assert verdict(reply) == ("REJ", "R-GRIP-01")
+    assert field(reply, "lim") == "15.0"
+    assert field(reply, "msg") == "grip too strong for a cup"
+
+
+def test_grip_negative(gate: Gate) -> None:
+    reply = gate.one("GRIP seq=1 f=-0.01", state=ARMED)
+    assert verdict(reply) == ("REJ", "R-GRIP-01")
+    assert field(reply, "lim") == "0.0"
+    assert field(reply, "msg") == "grip force below zero"

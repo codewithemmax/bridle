@@ -49,7 +49,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 - [x] T-1.1 limits.h, rules.h, proto.h
 - [x] T-1.2 tests/harness/vcheck.c, pytest scaffold, attacks.yaml skeleton
 - [x] T-1.3 R-FMT-01, R-FMT-02
-- [ ] T-1.4 R-JL-0n, R-VEL-01, R-GRIP-01
+- [x] T-1.4 R-JL-0n, R-VEL-01, R-GRIP-01
 - [ ] T-1.5 R-SEQ-01, R-RATE-01, R-AUTH-01, R-WDG-02 (mode)
 - [ ] T-1.6 fk.c and R-ZONE-01/02/03 with 16 sampled points; test_fk.py
 - [ ] T-1.7 armgate resource manager: /dev/arm/cmd (write line, read reply), /dev/arm/state, /dev/arm/admin, per-OCB replies, mode bits
@@ -233,3 +233,4 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | T-1.1 | Claude Code | src/common/limits.h, rules.h, proto.h, validate.h | Header TU builds with gcc -Wall -Wextra -Werror -pedantic and qcc -Werror; motor_reply_t 40 bytes |
 | 2026-11-30 | T-1.2 | Claude Code | src/common/validate.c (fail-closed stub), tests/harness/vcheck.c, tests/conftest.py, tests/test_rules.py, tests/attacks.yaml | test.sh: gcc vcheck -Werror OK, pytest 3 passed 12 skipped (as_sent pending); qcc validate.c OK |
 | 2026-11-30 | T-1.3 | Claude Code | src/common/validate.c, tests/test_rules.py, tests/attacks.yaml (R01) | test.sh: 62 passed, 11 skipped; R01, R03 pass; gcc and qcc -Werror clean |
+| 2026-11-30 | T-1.4 | Claude Code | src/common/validate.c, tests/test_rules.py, tests/attacks.yaml (J01, J06) | test.sh: 81 passed, 9 skipped; J01, J06 pass; boundaries at each limit; gcc and qcc -Werror clean |

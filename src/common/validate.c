@@ -328,6 +328,111 @@ static uint32_t scrape_seq(const char *line)
     return (*p == ' ' || *p == '\0' || *p == '\n') ? v : 0;
 }
 
+/* ------------------------------------------------------------ verb rules */
+
+static const float k_jmin[LIM_NJOINTS] = {LIM_J0_MIN, LIM_J1_MIN, LIM_J2_MIN, LIM_J3_MIN};
+static const float k_jmax[LIM_NJOINTS] = {LIM_J0_MAX, LIM_J1_MAX, LIM_J2_MAX, LIM_J3_MAX};
+static const char *const k_jrule[LIM_NJOINTS] = {R_JL_00, R_JL_01, R_JL_02, R_JL_03};
+static const char *const k_jname[LIM_NJOINTS] = {"base", "shoulder", "elbow", "wrist"};
+
+/* R-JL-0n: each target joint inside its limits. Lowest joint number wins. */
+static int rule_joint_limits(const cmd_t *c, fail_t *fl)
+{
+    for (int k = 0; k < LIM_NJOINTS; k++) {
+        float v = c->j[k];
+        int below = v < k_jmin[k] - LIM_EPS_DEG;
+        int above = v > k_jmax[k] + LIM_EPS_DEG;
+        if (below || above) {
+            fl->rule = k_jrule[k];
+            (void)snprintf(fl->detail, sizeof(fl->detail), "joint=%d req=%.1f lim=%.1f", k,
+                           (double)v, (double)(below ? k_jmin[k] : k_jmax[k]));
+            (void)snprintf(fl->msg, sizeof(fl->msg), "%s %s", k_jname[k],
+                           below ? MSG_JL_BELOW : MSG_JL_ABOVE);
+            return -1;
+        }
+    }
+    return 0;
+}
+
+/* Largest joint change of a move, degrees. */
+static float max_delta(const gate_state_t *in, const cmd_t *c)
+{
+    float m = 0.0f;
+    for (int k = 0; k < LIM_NJOINTS; k++) {
+        float d = fabsf(c->j[k] - in->j[k]);
+        if (d > m) {
+            m = d;
+        }
+    }
+    return m;
+}
+
+/* Shortest duration in ms for a change of delta degrees at dps. */
+static uint32_t min_duration_ms(float delta, float dps)
+{
+    double ms = ceil((double)delta * 1000.0 / (double)dps - 1e-6);
+    return ms < 1.0 ? 1u : (uint32_t)ms;
+}
+
+/* Speed check shared by R-VEL-01 and R-ZONE-02. */
+static int speed_check(const gate_state_t *in, const cmd_t *c, float lim_dps, const char *rule,
+                       fail_t *fl)
+{
+    float delta = max_delta(in, c);
+    float dps = delta * 1000.0f / (float)c->t_ms;
+    if (dps <= lim_dps + LIM_EPS_DEG) {
+        return 0;
+    }
+    uint32_t need = min_duration_ms(delta, lim_dps);
+    fl->rule = rule;
+    (void)snprintf(fl->detail, sizeof(fl->detail), "req=%.1f lim=%.1f min_t=%u", (double)dps,
+                   (double)lim_dps, need);
+    return -1;
+}
+
+/* R-VEL-01: no joint faster than the global speed limit. */
+static int rule_velocity(const gate_state_t *in, const cmd_t *c, fail_t *fl)
+{
+    if (speed_check(in, c, LIM_VEL_MAX_DPS, R_VEL_01, fl) == 0) {
+        return 0;
+    }
+    (void)snprintf(fl->msg, sizeof(fl->msg), "move is too fast; needs at least %u ms",
+                   min_duration_ms(max_delta(in, c), LIM_VEL_MAX_DPS));
+    return -1;
+}
+
+/* R-GRIP-01: grip force within 0 to 15 N. */
+static int rule_grip(const cmd_t *c, fail_t *fl)
+{
+    int high = c->f > LIM_GRIP_MAX_N + LIM_EPS_DEG;
+    int low = c->f < LIM_GRIP_MIN_N - LIM_EPS_DEG;
+    if (!high && !low) {
+        return 0;
+    }
+    fail_set(fl, R_GRIP_01, high ? MSG_GRIP_HIGH : MSG_GRIP_LOW);
+    (void)snprintf(fl->detail, sizeof(fl->detail), "req=%.1f lim=%.1f", (double)c->f,
+                   (double)(high ? LIM_GRIP_MAX_N : LIM_GRIP_MIN_N));
+    return -1;
+}
+
+/* Verb-specific rules in their fixed order. */
+static int verb_rules(const gate_state_t *in, const cmd_t *c, fail_t *fl)
+{
+    if (c->verb == VB_MOVE) {
+        if (rule_joint_limits(c, fl) != 0) {
+            return -1;
+        }
+        if (rule_velocity(in, c, fl) != 0) {
+            return -1;
+        }
+        return 0;
+    }
+    if (c->verb == VB_GRIP) {
+        return rule_grip(c, fl);
+    }
+    return 0;
+}
+
 /* ------------------------------------------------------------ verdict */
 
 static void reply_rej(verdict_t *out, uint32_t seq, const fail_t *fl)
@@ -423,6 +528,10 @@ void gate_check(const gate_state_t *in, gate_path_t path, const char *line,
     /* Rule order is fixed (context/4 section 4 rule 4). First failure wins. */
     if (parse_line(line, path, &c, &fl) != 0) { /* R-FMT-01, R-FMT-02 */
         reply_rej(out, (c.fields & F_SEQ) != 0u ? c.seq : scrape_seq(line), &fl);
+        return;
+    }
+    if (verb_rules(in, &c, &fl) != 0) { /* R-JL-0n, R-VEL-01, R-GRIP-01 */
+        reply_rej(out, (c.fields & F_SEQ) != 0u ? c.seq : 0u, &fl);
         return;
     }
     accept(in, &c, out, next);

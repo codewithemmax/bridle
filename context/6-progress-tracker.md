@@ -215,6 +215,7 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | D-19 | Rate bucket capacity 5, refill 5/s, refused MOVE/GRIP lines that reach the check still cost a token. | Owner (U-02 Q4) |
 | 2026-11-30 | D-20 | QNX sources define _POSIX_C_SOURCE 200809L before includes (context/4 section 4 rule 1). | Owner (U-02 Q5) |
 | 2026-11-30 | D-21 | RESUME while in FAULT is refused (R-WDG-02, "motor fault; resume not allowed"); ESTOP in FAULT stays FAULT. Recovery from FAULT is armgate's job (U-03). | Agent, cheap to change, owner may override |
+| 2026-11-30 | D-22 | One branch per section (unit), cut from main. Merge to main only after the owner confirms it is ready, then delete the branch. U-01 and U-02 were merged on the owner's request. | Owner |
 
 ## 8. Change log (append one row per completed task)
 

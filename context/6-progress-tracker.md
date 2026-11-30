@@ -14,7 +14,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 | Field | Value |
 |---|---|
 | Today | Mon 30 Nov 2026 |
-| Phase | U-01 repo setup: T-0.8 to T-0.10 done; T-0.11 waits on the API key and Web Speech check. U-02 next. |
+| Phase | U-02 done (validate.c, fk.c, 150 tests). U-01 open only for T-0.11 owner checks. U-03 armgate next. |
 | Next milestone | M1, Thu 3 Dec 23:59: `echo MOVE ... > /dev/arm/cmd` in the QNX shell moves the browser arm |
 | Days left | 14 working days to internal submit |
 | Open blockers | None |
@@ -51,7 +51,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 - [x] T-1.3 R-FMT-01, R-FMT-02
 - [x] T-1.4 R-JL-0n, R-VEL-01, R-GRIP-01
 - [x] T-1.5 R-SEQ-01, R-RATE-01, R-AUTH-01, R-WDG-02 (mode)
-- [ ] T-1.6 fk.c and R-ZONE-01/02/03 with 16 sampled points; test_fk.py
+- [x] T-1.6 fk.c and R-ZONE-01/02/03 with 16 sampled points; test_fk.py
 - [ ] T-1.7 armgate resource manager: /dev/arm/cmd (write line, read reply), /dev/arm/state, /dev/arm/admin, per-OCB replies, mode bits
 - [ ] T-1.8 Tick thread: 10 ms timer pulse, FIFO 70, rate-limited interpolation, tick stats, R-DL-01
 - [ ] T-1.9 Heartbeat watchdog R-WDG-01 (HOLD), RESUME and ESTOP on admin; start in HOLD
@@ -236,3 +236,4 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | T-1.3 | Claude Code | src/common/validate.c, tests/test_rules.py, tests/attacks.yaml (R01) | test.sh: 62 passed, 11 skipped; R01, R03 pass; gcc and qcc -Werror clean |
 | 2026-11-30 | T-1.4 | Claude Code | src/common/validate.c, tests/test_rules.py, tests/attacks.yaml (J01, J06) | test.sh: 81 passed, 9 skipped; J01, J06 pass; boundaries at each limit; gcc and qcc -Werror clean |
 | 2026-11-30 | T-1.5 | Claude Code | src/common/validate.c, tests/test_rules.py, tests/attacks.yaml (J03, J04, J07, R02) | test.sh: 123 passed, 5 skipped; J03, J04, J07, R02 pass; gcc and qcc -Werror clean |
+| 2026-11-30 | T-1.6 | Claude Code | src/common/fk.h, fk.c, validate.c, tests/test_fk.py, tests/test_rules.py, tests/harness/vcheck.c, tests/attacks.yaml (T01, T02, J02, J05, J08) | G1 gcc -Werror 0 warnings; G2 150 passed 0 skipped; all 13 offline attack cases pass; qcc validate.c and fk.c clean |

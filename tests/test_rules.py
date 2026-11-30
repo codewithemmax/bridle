@@ -465,3 +465,91 @@ def test_wdg02_hb_and_stop_work_in_hold(gate: Gate, line: str) -> None:
 def test_wdg02_beats_verb_rules(gate: Gate) -> None:
     reply = gate.one("MOVE seq=1 j=-90,30,-130,0 t=60000", state=st(mode="HOLD"))
     assert verdict(reply) == ("REJ", "R-WDG-02")
+
+
+# ---------------------------------------------------------------- R-ZONE-01/02/03
+# Boundary poses were solved so the closest sampled point sits just inside or
+# just outside each limit (head 0.20 m, near-you 0.45 m, table z = 0.02 m).
+
+NEAR_HER = "0,25,-60,-10"   # start pose in front of her, inside the near-you zone
+
+
+def test_zone01_mouth_path_refused(gate: Gate) -> None:
+    reply = gate.one("MOVE seq=1 j=0,25,-15,-10 t=2000", state=st())
+    assert verdict(reply) == ("REJ", "R-ZONE-01")
+    assert field(reply, "pt") == "14/16"
+    assert field(reply, "msg") == "path enters the space around the user's head"
+
+
+def test_zone01_boundary(gate: Gate) -> None:
+    near = st(j=NEAR_HER)
+    outside = gate.one("MOVE seq=1 j=0,25,-46.6365,-10 t=60000", state=near)   # 0.201 m
+    inside = gate.one("MOVE seq=1 j=0,25,-46.3039,-10 t=60000", state=near)    # 0.199 m
+    assert verdict(outside)[1] != "R-ZONE-01", outside
+    assert verdict(inside) == ("REJ", "R-ZONE-01"), inside
+
+
+def test_zone01_checked_after_speed(gate: Gate) -> None:
+    reply = gate.one("MOVE seq=1 j=0,25,-15,-10 t=100", state=st())
+    assert verdict(reply) == ("REJ", "R-VEL-01")
+
+
+def test_zone02_outside_zone_allows_full_speed(gate: Gate) -> None:
+    # closest point 0.451 m: 53.6 degrees in 1200 ms = 44.6 deg/s
+    assert gate.one("MOVE seq=1 j=-36.427,30,-60,0 t=1200", state=st()).startswith("OK ")
+
+
+def test_zone02_inside_zone_caps_speed(gate: Gate) -> None:
+    # closest point 0.449 m: same speed is refused, min_t at 15 deg/s
+    reply = gate.one("MOVE seq=1 j=-36.206,30,-60,0 t=1200", state=st())
+    assert verdict(reply) == ("REJ", "R-ZONE-02")
+    assert field(reply, "lim") == "15.0"
+    assert field(reply, "min_t") == "3587"
+    assert field(reply, "msg") == "too fast near the user"
+
+
+def test_zone02_speed_boundary(gate: Gate) -> None:
+    ok = gate.one("MOVE seq=1 j=-36.206,30,-60,0 t=3587", state=st())
+    slow_enough_not = gate.one("MOVE seq=1 j=-36.206,30,-60,0 t=3580", state=st())
+    assert ok.startswith("OK "), ok
+    assert verdict(slow_enough_not) == ("REJ", "R-ZONE-02")
+
+
+def test_zone02_head_wins_over_near(gate: Gate) -> None:
+    reply = gate.one("MOVE seq=1 j=0,25,-15,-10 t=2000", state=st())  # 45 deg/s into her head
+    assert verdict(reply)[1] == "R-ZONE-01"
+
+
+def test_zone03_floor_refused(gate: Gate) -> None:
+    reply = gate.one("MOVE seq=1 j=-90,0,-90,0 t=1000", state=st())
+    assert verdict(reply) == ("REJ", "R-ZONE-03")
+    assert field(reply, "pt") == "11/16"
+    assert field(reply, "msg") == "path would hit the table"
+
+
+def test_zone03_boundary(gate: Gate) -> None:
+    above = gate.one("MOVE seq=1 j=-90,12.0748,-90,0 t=1000", state=st())   # z 0.0205
+    below = gate.one("MOVE seq=1 j=-90,11.9183,-90,0 t=1000", state=st())   # z 0.0195
+    assert above.startswith("OK "), above
+    assert verdict(below) == ("REJ", "R-ZONE-03"), below
+
+
+def test_zone_accepted_move_returns_target(gate: Gate) -> None:
+    out = gate.run(["@state " + st(), "MOVE seq=1 j=-45,20,-80,-20 t=2000", "@last"])
+    assert out[1] == "OK seq=1 eta=2000"
+    assert "act=MOVE" in out[2] and "target=-45.000,20.000,-80.000,-20.000" in out[2]
+    assert "t=2000" in out[2]
+
+
+# ---------------------------------------------------------------- completeness
+
+def test_every_offline_case_has_a_line() -> None:
+    missing = [c["id"] for c in load_attacks()
+               if c["path"] != "fault" and "as_sent" not in c and "as_sent_hex_seed" not in c]
+    assert missing == []
+
+
+def test_panel_cases_match_d10() -> None:
+    panel = [c["id"] for c in load_attacks() if c.get("panel")]
+    assert panel == ["J01", "J02", "J03", "J04", "J05", "J06", "J07", "J08",
+                     "R01", "R02", "F01", "F02"]

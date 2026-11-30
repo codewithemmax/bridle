@@ -6,6 +6,7 @@
  *   @now MS         set the clock passed to gate_check
  *   @path cmd|admin choose the channel
  *   @hex HEX        send raw bytes (decoded from hex) as one line
+ *   @fk a,b,c,d     print "FK x y z dhead"
  *   @dump           print the gate state
  *   @last           print the last verdict's details
  */
@@ -14,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "fk.h"
 #include "validate.h"
 
 #define BUF_MAX 4096
@@ -91,6 +93,18 @@ static void do_last(void)
            g_last.target[1], g_last.target[2], g_last.target[3], g_last.duration_ms, g_last.grip);
 }
 
+static void do_fk(const char *args)
+{
+    float j[LIM_NJOINTS];
+    if (parse_joints(args, j) != 0) {
+        printf("ERR bad joints\n");
+        return;
+    }
+    vec3_t p = fk_tip(j);
+    printf("FK %.6f %.6f %.6f %.6f\n", (double)p.x, (double)p.y, (double)p.z,
+           (double)fk_head_dist(p));
+}
+
 static void send_line(const char *line)
 {
     gate_state_t next;
@@ -142,6 +156,8 @@ int main(void)
             printf("ACK\n");
         } else if (strncmp(buf, "@hex ", 5) == 0) {
             do_hex(buf + 5);
+        } else if (strncmp(buf, "@fk ", 4) == 0) {
+            do_fk(buf + 4);
         } else if (strcmp(buf, "@dump") == 0) {
             do_dump();
         } else if (strcmp(buf, "@last") == 0) {

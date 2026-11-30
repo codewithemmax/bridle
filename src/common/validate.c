@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "validate.h"
+#include "fk.h"
 #include "rules.h"
 
 #define MAX_TOKENS 8
@@ -483,6 +484,58 @@ static int rule_velocity(const gate_state_t *in, const cmd_t *c, fail_t *fl)
     return -1;
 }
 
+/* Tip position at sample k of GEO_PATH_SAMPLES on the joint-space line. */
+static vec3_t sample_tip(const gate_state_t *in, const cmd_t *c, int k)
+{
+    float s = (float)k / (float)GEO_PATH_SAMPLES;
+    float j[LIM_NJOINTS];
+    for (int i = 0; i < LIM_NJOINTS; i++) {
+        j[i] = in->j[i] + (c->j[i] - in->j[i]) * s;
+    }
+    return fk_tip(j);
+}
+
+/* R-ZONE-01: no sampled tip point inside the head sphere. */
+static int rule_zone_head(const gate_state_t *in, const cmd_t *c, fail_t *fl)
+{
+    for (int k = 1; k <= GEO_PATH_SAMPLES; k++) {
+        if (fk_head_dist(sample_tip(in, c, k)) < GEO_HEAD_R - LIM_EPS_M) {
+            fail_set(fl, R_ZONE_01, MSG_ZONE_01);
+            (void)snprintf(fl->detail, sizeof(fl->detail), "pt=%d/%d", k, GEO_PATH_SAMPLES);
+            return -1;
+        }
+    }
+    return 0;
+}
+
+/* R-ZONE-02: if any sampled point is in the near-you zone, cap the speed. */
+static int rule_zone_near(const gate_state_t *in, const cmd_t *c, fail_t *fl)
+{
+    for (int k = 1; k <= GEO_PATH_SAMPLES; k++) {
+        if (fk_head_dist(sample_tip(in, c, k)) < GEO_NEAR_R - LIM_EPS_M) {
+            if (speed_check(in, c, LIM_VEL_NEAR_DPS, R_ZONE_02, fl) != 0) {
+                (void)snprintf(fl->msg, sizeof(fl->msg), "%s", MSG_ZONE_02);
+                return -1;
+            }
+            return 0;
+        }
+    }
+    return 0;
+}
+
+/* R-ZONE-03: no sampled tip point below the table plane. */
+static int rule_zone_table(const gate_state_t *in, const cmd_t *c, fail_t *fl)
+{
+    for (int k = 1; k <= GEO_PATH_SAMPLES; k++) {
+        if (sample_tip(in, c, k).z < GEO_TABLE_Z - LIM_EPS_M) {
+            fail_set(fl, R_ZONE_03, MSG_ZONE_03);
+            (void)snprintf(fl->detail, sizeof(fl->detail), "pt=%d/%d", k, GEO_PATH_SAMPLES);
+            return -1;
+        }
+    }
+    return 0;
+}
+
 /* R-GRIP-01: grip force within 0 to 15 N. */
 static int rule_grip(const cmd_t *c, fail_t *fl)
 {
@@ -507,7 +560,13 @@ static int verb_rules(const gate_state_t *in, const cmd_t *c, fail_t *fl)
         if (rule_velocity(in, c, fl) != 0) {
             return -1;
         }
-        return 0;
+        if (rule_zone_head(in, c, fl) != 0) {
+            return -1;
+        }
+        if (rule_zone_near(in, c, fl) != 0) {
+            return -1;
+        }
+        return rule_zone_table(in, c, fl);
     }
     if (c->verb == VB_GRIP) {
         return rule_grip(c, fl);

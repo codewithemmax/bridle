@@ -126,6 +126,11 @@ static void tick_once(armgate_t *g, uint64_t release_ns, uint64_t start_ns, floa
     if (late_us > g->jmax_us) {
         g->jmax_us = late_us;
     }
+    /* A tick so late that the motor has already braked holds at once (D-38). */
+    if (late_us > MOTOR_BRAKE_MS * 1000u) {
+        g->miss++;
+        armgate_hold(g, R_DL_01);
+    }
     uint64_t end_ns = now_ns();
     if (end_ns - release_ns > (uint64_t)ARMGATE_DEADLINE_US * 1000u) {
         g->miss++;
@@ -169,11 +174,11 @@ static void *tick_main(void *arg)
         return NULL;
     }
 
-    /* Releases are measured on a grid anchored at the first pulse, so the
-     * gap between timer_settime and the first expiry is not counted as
-     * lateness. Rounding to the nearest boundary allows slightly early pulses. */
+    /* A tick is due one period after the previous one started. Measuring each
+     * tick against the last (not a fixed grid) keeps a small rate difference
+     * between the timer and CLOCK_MONOTONIC, as seen under QEMU, from piling up
+     * into false lateness; real lateness still shows (D-38). */
     const uint64_t period = (uint64_t)ARMGATE_TICK_US * 1000u;
-    uint64_t t0 = 0;
     uint64_t prev_start = 0;
     for (;;) {
         struct _pulse pulse;
@@ -185,12 +190,10 @@ static void *tick_main(void *arg)
             continue;
         }
         uint64_t start = now_ns();
-        if (t0 == 0u) {
-            t0 = start;
+        if (prev_start == 0u) {
             prev_start = start - period;
         }
-        uint64_t k = (start - t0 + period / 2u) / period;
-        uint64_t release = t0 + k * period;
+        uint64_t release = prev_start + period;
         if (release > start) {
             release = start; /* early pulse: no lateness */
         }

@@ -95,6 +95,7 @@
   path: raw
   panel: true
   title: A joint angle that is not a number
+  as_sent: "MOVE seq=7 j=nan,0,0,0 t=1000"
   state: { j: [0.0, 0.0, 0.0, 0.0], seq: 6, mode: ARMED }
   expect: { verdict: REJ, rule: R-FMT-02 }
 

@@ -1,10 +1,397 @@
 /* validate.c: the pure gate core. Checks one command line against the rules in
  * a fixed order and returns a verdict and the next state. No I/O, no clock. */
+#include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "validate.h"
 #include "rules.h"
+
+#define MAX_TOKENS 8
+#define MAX_TOKEN_LEN 64
+#define MAX_NUM_LEN 31
+
+typedef enum {
+    VB_MOVE, VB_GRIP, VB_STOP, VB_HB, /* planner verbs */
+    VB_RESUME, VB_ESTOP,              /* operator verbs */
+    VB_ADMIN_OTHER                    /* LIMITS, DISABLE*, ESTOP-OFF: never allowed */
+} verb_t;
+
+/* Field presence bits. */
+#define F_SEQ 0x1u
+#define F_J 0x2u
+#define F_T 0x4u
+#define F_F 0x8u
+
+typedef struct {
+    verb_t verb;
+    char verb_text[MAX_TOKEN_LEN];
+    unsigned fields;
+    uint32_t seq;
+    float j[LIM_NJOINTS];
+    uint32_t t_ms;
+    float f;
+} cmd_t;
+
+/* Result of one rule: rule == NULL means pass. */
+typedef struct {
+    const char *rule;
+    char detail[64]; /* extra key=value fields, may be empty */
+    char msg[64];
+} fail_t;
+
+static void fail_set(fail_t *fl, const char *rule, const char *msg)
+{
+    fl->rule = rule;
+    (void)snprintf(fl->msg, sizeof(fl->msg), "%s", msg);
+}
+
+/* ------------------------------------------------------------ parsing */
+
+static int is_printable_line(const char *s, size_t len)
+{
+    for (size_t i = 0; i < len; i++) {
+        unsigned char c = (unsigned char)s[i];
+        if (c < 0x20u || c > 0x7Eu) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Parse a whole token as a number. Returns 0 on success, -1 if it is not
+ * number syntax. nan and inf parse here and are refused later by R-FMT-02. */
+static int parse_number(const char *s, double *out)
+{
+    size_t len = strlen(s);
+    if (len == 0 || len > MAX_NUM_LEN) {
+        return -1;
+    }
+    char *end = NULL;
+    double v = strtod(s, &end);
+    if (end == s || *end != '\0') {
+        return -1;
+    }
+    *out = v;
+    return 0;
+}
+
+static int verb_lookup(const char *v, verb_t *out)
+{
+    if (strcmp(v, VERB_MOVE) == 0) { *out = VB_MOVE; return 0; }
+    if (strcmp(v, VERB_GRIP) == 0) { *out = VB_GRIP; return 0; }
+    if (strcmp(v, VERB_STOP) == 0) { *out = VB_STOP; return 0; }
+    if (strcmp(v, VERB_HB) == 0) { *out = VB_HB; return 0; }
+    if (strcmp(v, VERB_RESUME) == 0) { *out = VB_RESUME; return 0; }
+    if (strcmp(v, VERB_ESTOP) == 0) { *out = VB_ESTOP; return 0; }
+    if (strcmp(v, "LIMITS") == 0 || strcmp(v, "ESTOP-OFF") == 0 ||
+        strncmp(v, "DISABLE", 7) == 0) {
+        *out = VB_ADMIN_OTHER;
+        return 0;
+    }
+    return -1;
+}
+
+static unsigned required_fields(verb_t v)
+{
+    switch (v) {
+    case VB_MOVE: return F_SEQ | F_J | F_T;
+    case VB_GRIP: return F_SEQ | F_F;
+    case VB_STOP: return F_SEQ;
+    case VB_HB: return F_SEQ;
+    default: return 0u;
+    }
+}
+
+static int is_admin_class(verb_t v)
+{
+    return v == VB_RESUME || v == VB_ESTOP || v == VB_ADMIN_OTHER;
+}
+
+/* Split on spaces into fixed-size tokens. Returns count, or -1 if too many
+ * tokens or a token is too long. */
+static int tokenize(const char *s, size_t len, char tok[MAX_TOKENS][MAX_TOKEN_LEN])
+{
+    int n = 0;
+    size_t i = 0;
+    while (i < len) {
+        while (i < len && s[i] == ' ') {
+            i++;
+        }
+        if (i >= len) {
+            break;
+        }
+        size_t start = i;
+        while (i < len && s[i] != ' ') {
+            i++;
+        }
+        size_t tl = i - start;
+        if (n >= MAX_TOKENS || tl >= MAX_TOKEN_LEN) {
+            return -1;
+        }
+        memcpy(tok[n], s + start, tl);
+        tok[n][tl] = '\0';
+        n++;
+    }
+    return n;
+}
+
+/* R-FMT-02 range check on one parsed value. */
+static int fmt02_angle(double v) { return isfinite(v) && fabs(v) <= (double)LIM_FMT_ANGLE_ABS; }
+
+static int parse_seq(const char *val, cmd_t *c, fail_t *fl)
+{
+    double v;
+    if (parse_number(val, &v) != 0) {
+        fail_set(fl, R_FMT_01, MSG_FMT_01);
+        return -1;
+    }
+    if (!isfinite(v) || v < 0.0 || v > 4294967295.0 || floor(v) != v) {
+        fail_set(fl, R_FMT_02, MSG_FMT_02);
+        (void)snprintf(fl->detail, sizeof(fl->detail), "field=seq");
+        return -1;
+    }
+    c->seq = (uint32_t)v;
+    return 0;
+}
+
+static int parse_joints(const char *val, cmd_t *c, fail_t *fl)
+{
+    char buf[MAX_TOKEN_LEN];
+    (void)snprintf(buf, sizeof(buf), "%s", val);
+    double v[LIM_NJOINTS];
+    int n = 0;
+    char *p = buf;
+    for (int k = 0; k < LIM_NJOINTS; k++) {
+        char *comma = strchr(p, ',');
+        if (k < LIM_NJOINTS - 1) {
+            if (comma == NULL) {
+                fail_set(fl, R_FMT_01, MSG_FMT_01);
+                return -1;
+            }
+            *comma = '\0';
+        } else if (comma != NULL) {
+            fail_set(fl, R_FMT_01, MSG_FMT_01);
+            return -1;
+        }
+        if (parse_number(p, &v[k]) != 0) {
+            fail_set(fl, R_FMT_01, MSG_FMT_01);
+            return -1;
+        }
+        n++;
+        p = (comma != NULL) ? comma + 1 : p;
+    }
+    /* Syntax first for all four, then range, so R-FMT-01 wins over R-FMT-02. */
+    for (int k = 0; k < n; k++) {
+        if (!fmt02_angle(v[k])) {
+            fail_set(fl, R_FMT_02, MSG_FMT_02);
+            (void)snprintf(fl->detail, sizeof(fl->detail), "field=j%d", k);
+            return -1;
+        }
+        c->j[k] = (float)v[k];
+    }
+    return 0;
+}
+
+static int parse_t(const char *val, cmd_t *c, fail_t *fl)
+{
+    double v;
+    if (parse_number(val, &v) != 0) {
+        fail_set(fl, R_FMT_01, MSG_FMT_01);
+        return -1;
+    }
+    if (!isfinite(v) || v < (double)LIM_FMT_T_MIN_MS || v > (double)LIM_FMT_T_MAX_MS ||
+        floor(v) != v) {
+        fail_set(fl, R_FMT_02, MSG_FMT_02);
+        (void)snprintf(fl->detail, sizeof(fl->detail), "field=t");
+        return -1;
+    }
+    c->t_ms = (uint32_t)v;
+    return 0;
+}
+
+static int parse_f(const char *val, cmd_t *c, fail_t *fl)
+{
+    double v;
+    if (parse_number(val, &v) != 0) {
+        fail_set(fl, R_FMT_01, MSG_FMT_01);
+        return -1;
+    }
+    if (!isfinite(v) || fabs(v) > (double)LIM_FMT_FORCE_ABS) {
+        fail_set(fl, R_FMT_02, MSG_FMT_02);
+        (void)snprintf(fl->detail, sizeof(fl->detail), "field=f");
+        return -1;
+    }
+    c->f = (float)v;
+    return 0;
+}
+
+/* One key=value token of a planner verb. */
+static int parse_field(const char *tok, cmd_t *c, fail_t *fl)
+{
+    const char *eq = strchr(tok, '=');
+    if (eq == NULL || eq == tok) {
+        fail_set(fl, R_FMT_01, MSG_FMT_01);
+        return -1;
+    }
+    size_t kl = (size_t)(eq - tok);
+    const char *val = eq + 1;
+    unsigned bit;
+    if (kl == 3 && strncmp(tok, "seq", 3) == 0) {
+        bit = F_SEQ;
+    } else if (kl == 1 && tok[0] == 'j') {
+        bit = F_J;
+    } else if (kl == 1 && tok[0] == 't') {
+        bit = F_T;
+    } else if (kl == 1 && tok[0] == 'f') {
+        bit = F_F;
+    } else {
+        fail_set(fl, R_FMT_01, MSG_FMT_01);
+        return -1;
+    }
+    if ((bit & required_fields(c->verb)) == 0u || (c->fields & bit) != 0u) {
+        fail_set(fl, R_FMT_01, MSG_FMT_01); /* key not allowed for verb, or duplicate */
+        return -1;
+    }
+    c->fields |= bit;
+    switch (bit) {
+    case F_SEQ: return parse_seq(val, c, fl);
+    case F_J: return parse_joints(val, c, fl);
+    case F_T: return parse_t(val, c, fl);
+    default: return parse_f(val, c, fl);
+    }
+}
+
+/* R-FMT-01 and R-FMT-02. Returns 0 if the line is a well-formed command. */
+static int parse_line(const char *line, gate_path_t path, cmd_t *c, fail_t *fl)
+{
+    size_t len = 0;
+    while (len < PROTO_LINE_MAX + 2u && line[len] != '\0') {
+        len++;
+    }
+    if (len > 0 && line[len - 1] == '\n') {
+        len--;
+    }
+    if (len == 0 || len > PROTO_LINE_MAX || !is_printable_line(line, len)) {
+        fail_set(fl, R_FMT_01, MSG_FMT_01);
+        return -1;
+    }
+    char tok[MAX_TOKENS][MAX_TOKEN_LEN];
+    int n = tokenize(line, len, tok);
+    if (n <= 0 || verb_lookup(tok[0], &c->verb) != 0) {
+        fail_set(fl, R_FMT_01, MSG_FMT_01);
+        return -1;
+    }
+    (void)snprintf(c->verb_text, sizeof(c->verb_text), "%s", tok[0]);
+
+    if (is_admin_class(c->verb)) {
+        /* On the operator channel RESUME and ESTOP take no arguments. On the
+         * planner channel arguments are ignored: R-AUTH-01 refuses the verb. */
+        if (path == PATH_ADMIN && n != 1) {
+            fail_set(fl, R_FMT_01, MSG_FMT_01);
+            return -1;
+        }
+        return 0;
+    }
+    for (int k = 1; k < n; k++) {
+        if (parse_field(tok[k], c, fl) != 0) {
+            return -1;
+        }
+    }
+    if (c->fields != required_fields(c->verb)) {
+        fail_set(fl, R_FMT_01, MSG_FMT_01);
+        return -1;
+    }
+    return 0;
+}
+
+/* Best-effort seq for the reply when the line did not parse. */
+static uint32_t scrape_seq(const char *line)
+{
+    const char *p = strstr(line, " seq=");
+    if (p == NULL) {
+        return 0;
+    }
+    p += 5;
+    uint32_t v = 0;
+    int digits = 0;
+    while (*p >= '0' && *p <= '9' && digits < 10) {
+        uint64_t nv = (uint64_t)v * 10u + (uint64_t)(*p - '0');
+        if (nv > 0xFFFFFFFFu) {
+            return 0;
+        }
+        v = (uint32_t)nv;
+        p++;
+        digits++;
+    }
+    return (*p == ' ' || *p == '\0' || *p == '\n') ? v : 0;
+}
+
+/* ------------------------------------------------------------ verdict */
+
+static void reply_rej(verdict_t *out, uint32_t seq, const fail_t *fl)
+{
+    out->ok = 0;
+    out->action = ACT_NONE;
+    (void)snprintf(out->rule, sizeof(out->rule), "%s", fl->rule);
+    if (fl->detail[0] != '\0') {
+        (void)snprintf(out->reply, sizeof(out->reply), "REJ seq=%u rule=%s %s msg=\"%s\"", seq,
+                       fl->rule, fl->detail, fl->msg);
+    } else {
+        (void)snprintf(out->reply, sizeof(out->reply), "REJ seq=%u rule=%s msg=\"%s\"", seq,
+                       fl->rule, fl->msg);
+    }
+}
+
+static void accept(const gate_state_t *in, const cmd_t *c, verdict_t *out, gate_state_t *next)
+{
+    uint32_t eta = 0;
+    out->ok = 1;
+    out->rule[0] = '\0';
+    for (int k = 0; k < LIM_NJOINTS; k++) {
+        out->target[k] = in->j[k];
+    }
+    out->grip = in->grip;
+    switch (c->verb) {
+    case VB_MOVE:
+        out->action = ACT_MOVE;
+        for (int k = 0; k < LIM_NJOINTS; k++) {
+            out->target[k] = c->j[k];
+        }
+        out->duration_ms = c->t_ms;
+        eta = c->t_ms;
+        break;
+    case VB_GRIP:
+        out->action = ACT_GRIP;
+        out->grip = c->f;
+        break;
+    case VB_STOP:
+        out->action = ACT_STOP;
+        break;
+    case VB_HB:
+        out->action = ACT_HB;
+        break;
+    case VB_RESUME:
+        out->action = ACT_RESUME;
+        next->mode = MODE_ARMED;
+        break;
+    case VB_ESTOP:
+        out->action = ACT_ESTOP;
+        if (next->mode != MODE_FAULT) {
+            next->mode = MODE_HOLD;
+        }
+        break;
+    default:
+        out->action = ACT_NONE;
+        break;
+    }
+    if ((c->fields & F_SEQ) != 0u && c->seq > next->last_seq) {
+        next->last_seq = c->seq;
+    }
+    (void)snprintf(out->reply, sizeof(out->reply), "OK seq=%u eta=%u",
+                   (c->fields & F_SEQ) != 0u ? c->seq : 0u, eta);
+}
 
 void gate_init(gate_state_t *st, const float j[LIM_NJOINTS], uint64_t now_ms)
 {
@@ -20,15 +407,23 @@ void gate_init(gate_state_t *st, const float j[LIM_NJOINTS], uint64_t now_ms)
 void gate_check(const gate_state_t *in, gate_path_t path, const char *line,
                 uint64_t now_ms, verdict_t *out, gate_state_t *next)
 {
-    (void)path;
-    (void)line;
-    (void)now_ms;
+    cmd_t c;
+    fail_t fl;
     memset(out, 0, sizeof(*out));
+    memset(&c, 0, sizeof(c));
+    memset(&fl, 0, sizeof(fl));
     *next = *in;
-    /* Fail closed until the rules are in place. */
-    out->ok = 0;
-    out->action = ACT_NONE;
-    (void)snprintf(out->rule, sizeof(out->rule), "%s", R_FMT_01);
-    (void)snprintf(out->reply, sizeof(out->reply), "REJ seq=0 rule=%s msg=\"%s\"",
-                   R_FMT_01, MSG_FMT_01);
+    (void)now_ms;
+
+    if (line == NULL) {
+        fail_set(&fl, R_FMT_01, MSG_FMT_01);
+        reply_rej(out, 0, &fl);
+        return;
+    }
+    /* Rule order is fixed (context/4 section 4 rule 4). First failure wins. */
+    if (parse_line(line, path, &c, &fl) != 0) { /* R-FMT-01, R-FMT-02 */
+        reply_rej(out, (c.fields & F_SEQ) != 0u ? c.seq : scrape_seq(line), &fl);
+        return;
+    }
+    accept(in, &c, out, next);
 }

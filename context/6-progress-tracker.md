@@ -223,6 +223,10 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | D-26 | Decision log /data/var/log/bridle/gate.log, append-only, one line per decision: `<ms> <cmd\|admin> <OK\|REJ> <rule or -> \| <line as sent> \| <reply>`. Write failures are counted, never fatal. | Owner (U-03 Q4) |
 | 2026-11-30 | D-27 | Until U-04, armgate treats its own setpoint as the arm position behind one function, motor_exchange(); U-04 swaps in the MsgSend to /dev/motor. No build flag, no runtime switch. | Owner (U-03 Q5) |
 | 2026-11-30 | D-28 | armgate details: one command per write(); a line with a NUL byte is R-FMT-01; /dev/arm/state returns one ST line per open; modes cmd 0660, admin 0600, state 0444 (owners in T-2.3); runs as root until T-2.3. | Agent, cheap to change |
+| 2026-12-01 | D-29 | Motor brake (no setpoint for 30 ms) stays on until a setpoint equal to the held position arrives (within 0.01 deg); any other setpoint keeps it braked. A restarted armgate starts in HOLD, so motion still needs the operator's RESUME. armsim starts braked. | Owner (U-04 Q1) |
+| 2026-12-01 | D-30 | armgate FAULT (devctl error or brake flag in a motor reply) is latched for the life of that process: every motion command and RESUME refused, setpoints stop so the motor brakes. The operator restarts armgate; the new one reads the motor position and starts in HOLD. | Owner (U-04 Q2) |
+| 2026-12-01 | D-31 | armsim starts first at the rest pose and owns joint state across armgate restarts. armgate queries the motor position at start; no /dev/motor within 2 s means it starts in FAULT. The motor is an ideal servo: position = setpoint. | Owner (U-04 Q3) |
+| 2026-12-01 | D-32 | Gate to motor uses devctl() on an fd opened O_RDWR on /dev/motor (DCMD_MOTOR_XCHG, DCMD_MOTOR_QUERY), not a raw message type, so the open's permission check guards it: readers of /dev/motor/state cannot send setpoints. Brake check on its own 10 ms timer at FIFO 72. /dev/motor 0600, /dev/motor/state 0444 (owners in T-2.3). Brake events logged with the setpoint age. | Agent, cheap to change |
 
 ## 8. Change log (append one row per completed task)
 

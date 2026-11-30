@@ -95,6 +95,22 @@ ST tick=91234 mode=ARMED j=12.0,38.4,-70.9,20.0 g=8.0 hb=40 jit=180 jmax=920 mis
 - zone: heat-zone box in scene metres (x0,z0,x1,z1 in the arm's side plane) or `none`. Only armgate computes it.
 - sok: sensor trusted flags (temp, dist). mon: 1 after an armwatch brake.
 
+WebSocket between the host app and the browser (D-41), JSON, one object per message:
+
+| Direction | Message | Fields |
+|---|---|---|
+| host to browser | `state` | the ST line as JSON: tick, mode, j (4 numbers), g, hb, jit, jmax, miss, ok, rej, last, frac (later fields added as they appear) |
+| host to browser | `decision` | seq, verdict (OK or REJ), rule, sent (raw line), reply (raw line), asked (requested joints and t, if any), source (mock, llm, quick, raw) |
+| host to browser | `chat` | who (you, claude, system), text |
+| host to browser | `boot` | line |
+| host to browser | `link` | qnx (true or false), planner (mock, claude, offline), permissive (true or false) |
+| browser to host | `say` | text |
+| browser to host | `quick` | id (bring_cup, put_back, rest, stop_move) |
+| browser to host | `estop`, `resume` | none; both go only to paneld (operator path) |
+| browser to host | `planner` | mode (normal or permissive) |
+
+The host never sends RESUME by itself; arming always starts from the operator's Resume (D-24).
+
 HTTP from the host app: GET /api/health (Connect checks), GET /api/attacks, POST /api/attacks/{id}/run, GET /api/traces, POST /api/verify (C2).
 
 ## 5. Scene, limits and rules

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Deploy QNX programs to the VM. Order per program: slay, scp, start (CLAUDE.md Rule 4).
 # Usage: scripts/deploy.sh armgate armsim ...
-# Starts each program as root for now. Per-program users arrive with T-2.3.
+# armgate and armsim start as root and drop to their own users themselves once
+# their paths and high-priority threads exist (context/4 C rule 10). aiproxy and
+# paneld never need root and start as their users (T-2.3, D-34, D-36).
 set -euo pipefail
 . "$(dirname "$0")/env.sh"
 cd "$BRIDLE_ROOT"
@@ -29,9 +31,14 @@ for prog in "$@"; do
     # copy beside it, then rename: never write into a binary that may still be mapped
     scp "${SCP_OPTS[@]}" "$bin" "$TARGET:$REMOTE_DIR/$prog.new"
     ssh -n "${SSH_OPTS[@]}" "$TARGET" "mv -f $REMOTE_DIR/$prog.new $REMOTE_DIR/$prog && chmod 755 $REMOTE_DIR/$prog"
-    echo "start $prog"
+    case "$prog" in
+        aiproxy) how="on -d -u 2003:2003 -p 10" ;;   # planner
+        paneld)  how="on -d -u 2004:2004 -p 15" ;;   # operator
+        *)       how="on -d" ;;                      # drops privileges itself
+    esac
+    echo "start $prog ($how)"
     # on -d detaches the process so ssh returns at once
-    ssh -n "${SSH_OPTS[@]}" "$TARGET" "cd $REMOTE_DIR && on -d ./$prog >/tmp/$prog.log 2>&1 </dev/null"
+    ssh -n "${SSH_OPTS[@]}" "$TARGET" "cd $REMOTE_DIR && $how ./$prog >/tmp/$prog.log 2>&1 </dev/null"
 done
 
 echo "deploy.sh: started $*"

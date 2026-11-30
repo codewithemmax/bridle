@@ -12,6 +12,8 @@ struct gate_ocb;
 #include <sys/dispatch.h>
 
 #include "armgate.h"
+#include "privdrop.h"
+#include "users.h"
 
 #define OCB_POOL 16
 #define WRITE_MAX (PROTO_LINE_MAX + 2) /* line, optional CR, LF */
@@ -127,10 +129,12 @@ static int io_read(resmgr_context_t *ctp, io_read_t *msg, gate_ocb_t *ocb)
     return _RESMGR_NPARTS(1);
 }
 
-static int attach_one(dispatch_t *dpp, const char *path, dev_id_t d, mode_t mode,
-                      resmgr_connect_funcs_t *cf, resmgr_io_funcs_t *iof)
+static int attach_one(dispatch_t *dpp, const char *path, dev_id_t d, mode_t mode, uid_t uid,
+                      gid_t gid, resmgr_connect_funcs_t *cf, resmgr_io_funcs_t *iof)
 {
     iofunc_attr_init(&s_attr[d], S_IFNAM | mode, NULL, NULL);
+    s_attr[d].uid = uid;
+    s_attr[d].gid = gid;
     s_attr[d].mount = &s_mount;
     int id = resmgr_attach(dpp, NULL, path, _FTYPE_ANY, 0, cf, iof, &s_attr[d]);
     if (id == -1) {
@@ -154,15 +158,23 @@ int armgate_resmgr_run(armgate_t *g)
     iof.read = io_read;
     iof.write = io_write;
 
-    /* Modes per D-28; owners and groups come with the users in T-2.3. */
-    if (attach_one(dpp, "/dev/arm/cmd", DEV_CMD, 0660, &cf, &iof) == -1 ||
-        attach_one(dpp, "/dev/arm/state", DEV_STATE, 0444, &cf, &iof) == -1 ||
-        attach_one(dpp, "/dev/arm/admin", DEV_ADMIN, 0600, &cf, &iof) == -1) {
+    /* cmd: the planner group may write; admin: the operator only; state: anyone
+     * may read (D-28, D-34). */
+    if (attach_one(dpp, "/dev/arm/cmd", DEV_CMD, 0660, BRIDLE_UID_GATE, BRIDLE_UID_PLANNER, &cf,
+                   &iof) == -1 ||
+        attach_one(dpp, "/dev/arm/state", DEV_STATE, 0444, BRIDLE_UID_GATE, BRIDLE_UID_GATE, &cf,
+                   &iof) == -1 ||
+        attach_one(dpp, "/dev/arm/admin", DEV_ADMIN, 0600, BRIDLE_UID_OPERATOR,
+                   BRIDLE_UID_OPERATOR, &cf, &iof) == -1) {
         return -1;
     }
     resmgr_context_t *ctp = resmgr_context_alloc(dpp);
     if (ctp == NULL) {
         fprintf(stderr, "armgate: resmgr_context_alloc: %s\n", strerror(errno));
+        return -1;
+    }
+    /* Paths are attached and the tick thread runs at 70: root is no longer needed. */
+    if (bridle_drop_to("armgate", BRIDLE_UID_GATE) != 0) {
         return -1;
     }
     printf("armgate: /dev/arm/cmd, /dev/arm/state, /dev/arm/admin ready (HOLD)\n");

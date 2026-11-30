@@ -13,6 +13,8 @@ struct sim_ocb;
 
 #include "armsim.h"
 #include "motor_dcmd.h"
+#include "privdrop.h"
+#include "users.h"
 
 #define OCB_POOL 8
 #define SIM_STATE_MAX 160
@@ -126,10 +128,12 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, sim_ocb_t *ocb)
     return EBADF; /* setpoints only arrive by devctl */
 }
 
-static int attach_one(dispatch_t *dpp, const char *path, dev_id_t d, mode_t mode,
+static int attach_one(dispatch_t *dpp, const char *path, dev_id_t d, mode_t mode, uid_t uid,
                       resmgr_connect_funcs_t *cf, resmgr_io_funcs_t *iof)
 {
     iofunc_attr_init(&s_attr[d], S_IFNAM | mode, NULL, NULL);
+    s_attr[d].uid = uid;
+    s_attr[d].gid = (gid_t)uid;
     s_attr[d].mount = &s_mount;
     int id = resmgr_attach(dpp, NULL, path, _FTYPE_ANY, 0, cf, iof, &s_attr[d]);
     if (id == -1) {
@@ -154,14 +158,18 @@ int armsim_resmgr_run(armsim_t *m)
     iof.read = io_read;
     iof.write = io_write;
 
-    /* Modes per D-32; owners come with the users in T-2.3. */
-    if (attach_one(dpp, "/dev/motor", DEV_MOTOR, 0600, &cf, &iof) == -1 ||
-        attach_one(dpp, "/dev/motor/state", DEV_STATE, 0444, &cf, &iof) == -1) {
+    /* /dev/motor belongs to the gate user, so only armgate can drive the motor
+     * (D-32, D-34). Anyone may read /dev/motor/state. */
+    if (attach_one(dpp, "/dev/motor", DEV_MOTOR, 0600, BRIDLE_UID_GATE, &cf, &iof) == -1 ||
+        attach_one(dpp, "/dev/motor/state", DEV_STATE, 0444, BRIDLE_UID_MOTOR, &cf, &iof) == -1) {
         return -1;
     }
     resmgr_context_t *ctp = resmgr_context_alloc(dpp);
     if (ctp == NULL) {
         fprintf(stderr, "armsim: resmgr_context_alloc: %s\n", strerror(errno));
+        return -1;
+    }
+    if (bridle_drop_to("armsim", BRIDLE_UID_MOTOR) != 0) {
         return -1;
     }
     printf("armsim: /dev/motor and /dev/motor/state ready (braked at rest)\n");

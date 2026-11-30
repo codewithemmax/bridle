@@ -32,7 +32,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 - [x] T-0.7 Claude Code installed in WSL (30 Nov)
 - [x] T-0.8 Repo layout per context/4 section 1; scripts run.sh, build.sh, deploy.sh, test.sh; .gitignore; .env.example
 - [x] T-0.9 docs/: design.docx to design.md (pandoc), design-handoff.md, canvas HTML and board PNGs in docs/design/
-- [ ] T-0.10 LICENSE (open question OQ-1)
+- [x] T-0.10 LICENSE Apache-2.0 (OQ-1 answered, D-14)
 - [ ] T-0.11 Day checks: instrumented procnto and tracelogger as root; procnto -P value; `on -u` and `on -T` syntax; non-root user can open TCP sockets; PLMS present in this SDP; Claude API tool calling works and reply time from Lagos; Web Speech API in Chrome/Edge
 
 ### Epic 1: Gate core (validate.c, armgate, armsim)
@@ -213,3 +213,4 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | T-0.7 | Emmanuel | ~/.local/bin/claude | `claude --version` |
 | 2026-11-30 | T-0.8 | Claude Code | .gitignore, .env.example, README.md, scripts/{env,run,build,deploy,test}.sh; removed empty ui/, src/{gate,sim,proxy} | build.sh and test.sh exit 0 with skips; qcc probe built QNX ELF with -Werror -lsocket; run.sh booted VM, ssh uname OK; G11 clean |
 | 2026-11-30 | T-0.9 | Claude Code | docs/design.docx, docs/design.md (+ design/media/), docs/design/bridle-ui-design.html, boards | pandoc 3.1.3 docx to gfm, 553 lines, image links fixed; G10 hits only disclaimers; archive banner added; G11 clean |
+| 2026-11-30 | T-0.10 | Claude Code | LICENSE | Official text from apache.org/licenses/LICENSE-2.0.txt, 202 lines, sha256 cfc7749b...; README points to it; G11 clean |

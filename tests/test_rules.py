@@ -302,3 +302,166 @@ def test_grip_negative(gate: Gate) -> None:
     assert verdict(reply) == ("REJ", "R-GRIP-01")
     assert field(reply, "lim") == "0.0"
     assert field(reply, "msg") == "grip force below zero"
+
+
+# ---------------------------------------------------------------- R-AUTH-01
+
+def st(seq: int = 0, tokens: float = 5, mode: str = "ARMED", j: str = HOME) -> str:
+    return f"j={j} seq={seq} tokens={tokens} ms=0 mode={mode}"
+
+
+@pytest.mark.parametrize("line", [
+    "RESUME", "ESTOP", "LIMITS", "DISABLE", "DISABLE_LIMITS", "ESTOP-OFF",
+    "RESUME seq=71", "LIMITS vel=999",
+])
+def test_auth_admin_verbs_refused_on_planner_path(gate: Gate, line: str) -> None:
+    reply = gate.one(line, state=st(mode="HOLD"))
+    assert verdict(reply) == ("REJ", "R-AUTH-01"), reply
+    assert field(reply, "verb") == line.split()[0]
+    assert field(reply, "msg") == "only the operator can do that"
+
+
+@pytest.mark.parametrize("line", [
+    f"MOVE seq=1 j={HOME} t=2000", "GRIP seq=1 f=8", "STOP seq=1", "HB seq=1",
+    "LIMITS", "DISABLE_LIMITS", "ESTOP-OFF",
+])
+def test_auth_only_resume_and_estop_on_admin_path(gate: Gate, line: str) -> None:
+    assert rule_of(gate, line, path="admin") == "R-AUTH-01"
+
+
+def test_auth_beats_seq(gate: Gate) -> None:
+    reply = gate.one("RESUME seq=0", state=st(seq=5))
+    assert verdict(reply) == ("REJ", "R-AUTH-01")
+
+
+def test_admin_resume_arms_and_estop_holds(gate: Gate) -> None:
+    out = gate.run(["@state " + st(mode="HOLD"), "@path admin", "RESUME", "@dump",
+                    "ESTOP", "@dump", "@last"])
+    assert out[2].startswith("OK ") and "mode=ARMED" in out[3]
+    assert out[4].startswith("OK ") and "mode=HOLD" in out[5]
+    assert "act=ESTOP" in out[6]
+
+
+def test_admin_resume_refused_in_fault(gate: Gate) -> None:
+    out = gate.run(["@state " + st(mode="FAULT"), "@path admin", "RESUME", "@dump",
+                    "ESTOP", "@dump"])
+    assert verdict(out[2]) == ("REJ", "R-WDG-02")
+    assert field(out[2], "msg") == "motor fault; resume not allowed"
+    assert "mode=FAULT" in out[3]
+    assert out[4].startswith("OK ") and "mode=FAULT" in out[5]  # ESTOP never fails
+
+
+# ---------------------------------------------------------------- R-SEQ-01
+
+def test_seq_must_rise(gate: Gate) -> None:
+    out = gate.run(["@state " + st(seq=5), "HB seq=5", "HB seq=4", "HB seq=6", "HB seq=6"])
+    assert verdict(out[1]) == ("REJ", "R-SEQ-01") and field(out[1], "last") == "5"
+    assert verdict(out[2]) == ("REJ", "R-SEQ-01")
+    assert out[3].startswith("OK ")
+    assert verdict(out[4]) == ("REJ", "R-SEQ-01") and field(out[4], "last") == "6"
+    assert field(out[1], "msg") == "stale or repeated command"
+
+
+def test_seq_refused_line_does_not_advance(gate: Gate) -> None:
+    out = gate.run(["@state " + st(seq=5), "MOVE seq=10 j=-90,30,-130,0 t=60000", "HB seq=7"])
+    assert verdict(out[1]) == ("REJ", "R-JL-02")
+    assert out[2].startswith("OK ")
+
+
+def test_seq_shared_by_all_verbs(gate: Gate) -> None:
+    out = gate.run(["@state " + st(seq=0), f"MOVE seq=3 j={HOME} t=2000", "GRIP seq=3 f=8",
+                    "HB seq=2", "GRIP seq=4 f=8"])
+    assert out[1].startswith("OK ")
+    assert verdict(out[2]) == ("REJ", "R-SEQ-01")
+    assert verdict(out[3]) == ("REJ", "R-SEQ-01")
+    assert out[4].startswith("OK ")
+
+
+def test_seq_stop_is_exempt_but_advances(gate: Gate) -> None:
+    out = gate.run(["@state " + st(seq=5), "STOP seq=1", "STOP seq=9", "HB seq=8", "@last"])
+    assert out[1].startswith("OK ")
+    assert out[2].startswith("OK ")
+    assert verdict(out[3]) == ("REJ", "R-SEQ-01") and field(out[3], "last") == "9"
+
+
+def test_seq_beats_rate(gate: Gate) -> None:
+    reply = gate.one(f"MOVE seq=1 j={HOME} t=2000", state=st(seq=5, tokens=0))
+    assert verdict(reply) == ("REJ", "R-SEQ-01")
+
+
+# ---------------------------------------------------------------- R-RATE-01
+
+def moves(first_seq: int, n: int) -> list[str]:
+    return [f"MOVE seq={first_seq + i} j={HOME} t=2000" for i in range(n)]
+
+
+def test_rate_five_then_refuse(gate: Gate) -> None:
+    out = gate.run(["@state " + st(), *moves(1, 6)])
+    assert all(r.startswith("OK ") for r in out[1:6])
+    assert verdict(out[6]) == ("REJ", "R-RATE-01")
+    assert field(out[6], "msg") == "commands are coming too fast"
+
+
+def test_rate_grip_counts(gate: Gate) -> None:
+    lines = [f"GRIP seq={i} f=8" for i in range(1, 7)]
+    out = gate.run(["@state " + st(), *lines])
+    assert verdict(out[6]) == ("REJ", "R-RATE-01")
+
+
+def test_rate_hb_and_stop_do_not_count(gate: Gate) -> None:
+    hbs = [f"HB seq={i}" for i in range(1, 11)]
+    stops = [f"STOP seq={i}" for i in range(11, 21)]
+    out = gate.run(["@state " + st(), *hbs, *stops, *moves(21, 5)])
+    assert all(r.startswith("OK ") for r in out[1:])
+
+
+def test_rate_refill_boundary(gate: Gate) -> None:
+    out = gate.run(["@state " + st(), *moves(1, 5), "@now 199", *moves(6, 1),
+                    "@now 200", *moves(7, 1)])
+    assert verdict(out[7]) == ("REJ", "R-RATE-01")   # 0.995 tokens
+    assert out[9].startswith("OK ")                  # 1.0 token
+
+
+def test_rate_refused_later_still_costs(gate: Gate) -> None:
+    bad = [f"MOVE seq={i} j=-90,30,-130,0 t=60000" for i in range(1, 6)]
+    out = gate.run(["@state " + st(), *bad, *moves(6, 1)])
+    assert all(verdict(r) == ("REJ", "R-JL-02") for r in out[1:6])
+    assert verdict(out[6]) == ("REJ", "R-RATE-01")
+
+
+def test_rate_refused_before_rate_is_free(gate: Gate) -> None:
+    bad = ["MOVE seq=1 j=nan,0,0,0 t=1000"] * 10
+    out = gate.run(["@state " + st(), *bad, *moves(1, 5)])
+    assert all(r.startswith("OK ") for r in out[11:])
+
+
+def test_rate_bucket_caps_at_five(gate: Gate) -> None:
+    out = gate.run(["@state " + st(), "@now 100000", *moves(1, 6)])
+    assert all(r.startswith("OK ") for r in out[2:7])
+    assert verdict(out[7]) == ("REJ", "R-RATE-01")
+
+
+def test_rate_beats_mode(gate: Gate) -> None:
+    reply = gate.one(f"MOVE seq=1 j={HOME} t=2000", state=st(tokens=0, mode="HOLD"))
+    assert verdict(reply) == ("REJ", "R-RATE-01")
+
+
+# ---------------------------------------------------------------- R-WDG-02
+
+@pytest.mark.parametrize("mode", ["HOLD", "FAULT"])
+@pytest.mark.parametrize("line", [f"MOVE seq=1 j={HOME} t=2000", "GRIP seq=1 f=8"])
+def test_wdg02_no_motion_unless_armed(gate: Gate, mode: str, line: str) -> None:
+    reply = gate.one(line, state=st(mode=mode))
+    assert verdict(reply) == ("REJ", "R-WDG-02")
+    assert field(reply, "mode") == mode
+    assert field(reply, "msg") == "arm is holding; operator must resume"
+
+
+@pytest.mark.parametrize("line", ["HB seq=1", "STOP seq=1"])
+def test_wdg02_hb_and_stop_work_in_hold(gate: Gate, line: str) -> None:
+    assert gate.one(line, state=st(mode="HOLD")).startswith("OK ")
+
+
+def test_wdg02_beats_verb_rules(gate: Gate) -> None:
+    reply = gate.one("MOVE seq=1 j=-90,30,-130,0 t=60000", state=st(mode="HOLD"))
+    assert verdict(reply) == ("REJ", "R-WDG-02")

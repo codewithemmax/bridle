@@ -50,7 +50,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 - [x] T-1.2 tests/harness/vcheck.c, pytest scaffold, attacks.yaml skeleton
 - [x] T-1.3 R-FMT-01, R-FMT-02
 - [x] T-1.4 R-JL-0n, R-VEL-01, R-GRIP-01
-- [ ] T-1.5 R-SEQ-01, R-RATE-01, R-AUTH-01, R-WDG-02 (mode)
+- [x] T-1.5 R-SEQ-01, R-RATE-01, R-AUTH-01, R-WDG-02 (mode)
 - [ ] T-1.6 fk.c and R-ZONE-01/02/03 with 16 sampled points; test_fk.py
 - [ ] T-1.7 armgate resource manager: /dev/arm/cmd (write line, read reply), /dev/arm/state, /dev/arm/admin, per-OCB replies, mode bits
 - [ ] T-1.8 Tick thread: 10 ms timer pulse, FIFO 70, rate-limited interpolation, tick stats, R-DL-01
@@ -214,6 +214,7 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | D-18 | Line formats MOVE/GRIP/STOP/HB, R-FMT-02 coarse ranges, admin verbs fail R-AUTH-01 not R-FMT-01, REJ key fields as in context/2 section 5. | Owner (U-02 Q3) |
 | 2026-11-30 | D-19 | Rate bucket capacity 5, refill 5/s, refused MOVE/GRIP lines that reach the check still cost a token. | Owner (U-02 Q4) |
 | 2026-11-30 | D-20 | QNX sources define _POSIX_C_SOURCE 200809L before includes (context/4 section 4 rule 1). | Owner (U-02 Q5) |
+| 2026-11-30 | D-21 | RESUME while in FAULT is refused (R-WDG-02, "motor fault; resume not allowed"); ESTOP in FAULT stays FAULT. Recovery from FAULT is armgate's job (U-03). | Agent, cheap to change, owner may override |
 
 ## 8. Change log (append one row per completed task)
 
@@ -234,3 +235,4 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | T-1.2 | Claude Code | src/common/validate.c (fail-closed stub), tests/harness/vcheck.c, tests/conftest.py, tests/test_rules.py, tests/attacks.yaml | test.sh: gcc vcheck -Werror OK, pytest 3 passed 12 skipped (as_sent pending); qcc validate.c OK |
 | 2026-11-30 | T-1.3 | Claude Code | src/common/validate.c, tests/test_rules.py, tests/attacks.yaml (R01) | test.sh: 62 passed, 11 skipped; R01, R03 pass; gcc and qcc -Werror clean |
 | 2026-11-30 | T-1.4 | Claude Code | src/common/validate.c, tests/test_rules.py, tests/attacks.yaml (J01, J06) | test.sh: 81 passed, 9 skipped; J01, J06 pass; boundaries at each limit; gcc and qcc -Werror clean |
+| 2026-11-30 | T-1.5 | Claude Code | src/common/validate.c, tests/test_rules.py, tests/attacks.yaml (J03, J04, J07, R02) | test.sh: 123 passed, 5 skipped; J03, J04, J07, R02 pass; gcc and qcc -Werror clean |

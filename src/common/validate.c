@@ -328,6 +328,88 @@ static uint32_t scrape_seq(const char *line)
     return (*p == ' ' || *p == '\0' || *p == '\n') ? v : 0;
 }
 
+/* ------------------------------------------------------------ line rules */
+
+/* R-AUTH-01: verb allow-list per channel. */
+static int rule_auth(gate_path_t path, const cmd_t *c, fail_t *fl)
+{
+    int allowed = (path == PATH_ADMIN) ? (c->verb == VB_RESUME || c->verb == VB_ESTOP)
+                                       : !is_admin_class(c->verb);
+    if (allowed) {
+        return 0;
+    }
+    fail_set(fl, R_AUTH_01, MSG_AUTH_01);
+    (void)snprintf(fl->detail, sizeof(fl->detail), "verb=%.40s", c->verb_text);
+    return -1;
+}
+
+/* R-SEQ-01: seq above the last accepted one. STOP is exempt (D-17). */
+static int rule_seq(const gate_state_t *in, const cmd_t *c, fail_t *fl)
+{
+    if ((c->fields & F_SEQ) == 0u || c->verb == VB_STOP) {
+        return 0;
+    }
+    if (c->seq > in->last_seq) {
+        return 0;
+    }
+    fail_set(fl, R_SEQ_01, MSG_SEQ_01);
+    (void)snprintf(fl->detail, sizeof(fl->detail), "last=%u", in->last_seq);
+    return -1;
+}
+
+/* R-RATE-01: token bucket for MOVE and GRIP (D-17, D-19). Updates the bucket
+ * in *next whether or not a later rule refuses the line. */
+static int rule_rate(const gate_state_t *in, const cmd_t *c, uint64_t now_ms,
+                     gate_state_t *next, fail_t *fl)
+{
+    if (c->verb != VB_MOVE && c->verb != VB_GRIP) {
+        return 0;
+    }
+    double tokens = (double)in->tokens;
+    if (now_ms > in->last_ms) {
+        tokens += (double)(now_ms - in->last_ms) * (double)LIM_RATE_PER_S / 1000.0;
+    }
+    if (tokens > (double)LIM_RATE_CAPACITY) {
+        tokens = (double)LIM_RATE_CAPACITY;
+    }
+    if (now_ms > in->last_ms) {
+        next->last_ms = now_ms;
+    }
+    if (tokens + 1e-6 < 1.0) {
+        next->tokens = (float)tokens;
+        fail_set(fl, R_RATE_01, MSG_RATE_01);
+        return -1;
+    }
+    next->tokens = (float)(tokens - 1.0);
+    return 0;
+}
+
+/* R-WDG-02: no motion unless ARMED. */
+static int rule_mode(const gate_state_t *in, const cmd_t *c, fail_t *fl)
+{
+    if (c->verb != VB_MOVE && c->verb != VB_GRIP) {
+        return 0;
+    }
+    if (in->mode == MODE_ARMED) {
+        return 0;
+    }
+    fail_set(fl, R_WDG_02, MSG_WDG_02);
+    (void)snprintf(fl->detail, sizeof(fl->detail), "mode=%s",
+                   in->mode == MODE_HOLD ? "HOLD" : "FAULT");
+    return -1;
+}
+
+/* RESUME cannot re-arm a motor fault. */
+static int rule_resume(const gate_state_t *in, const cmd_t *c, fail_t *fl)
+{
+    if (c->verb != VB_RESUME || in->mode != MODE_FAULT) {
+        return 0;
+    }
+    fail_set(fl, R_WDG_02, "motor fault; resume not allowed");
+    (void)snprintf(fl->detail, sizeof(fl->detail), "mode=FAULT");
+    return -1;
+}
+
 /* ------------------------------------------------------------ verb rules */
 
 static const float k_jmin[LIM_NJOINTS] = {LIM_J0_MIN, LIM_J1_MIN, LIM_J2_MIN, LIM_J3_MIN};
@@ -518,7 +600,6 @@ void gate_check(const gate_state_t *in, gate_path_t path, const char *line,
     memset(&c, 0, sizeof(c));
     memset(&fl, 0, sizeof(fl));
     *next = *in;
-    (void)now_ms;
 
     if (line == NULL) {
         fail_set(&fl, R_FMT_01, MSG_FMT_01);
@@ -530,8 +611,14 @@ void gate_check(const gate_state_t *in, gate_path_t path, const char *line,
         reply_rej(out, (c.fields & F_SEQ) != 0u ? c.seq : scrape_seq(line), &fl);
         return;
     }
-    if (verb_rules(in, &c, &fl) != 0) { /* R-JL-0n, R-VEL-01, R-GRIP-01 */
-        reply_rej(out, (c.fields & F_SEQ) != 0u ? c.seq : 0u, &fl);
+    uint32_t seq = (c.fields & F_SEQ) != 0u ? c.seq : 0u;
+    if (rule_auth(path, &c, &fl) != 0 ||          /* R-AUTH-01 */
+        rule_seq(in, &c, &fl) != 0 ||             /* R-SEQ-01 */
+        rule_rate(in, &c, now_ms, next, &fl) != 0 || /* R-RATE-01 */
+        rule_mode(in, &c, &fl) != 0 ||            /* R-WDG-02 */
+        rule_resume(in, &c, &fl) != 0 ||          /* RESUME in FAULT */
+        verb_rules(in, &c, &fl) != 0) {           /* R-JL-0n, R-VEL-01, R-ZONE, R-GRIP-01 */
+        reply_rej(out, seq, &fl);
         return;
     }
     accept(in, &c, out, next);

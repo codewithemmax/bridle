@@ -9,7 +9,7 @@ from conftest import Gate, field, load_attacks
 
 # Home pose for rule tests: yawed to her right, far from her head and the table.
 HOME = "-90,30,-60,0"
-ARMED = f"j={HOME} seq=0 tokens=5 ms=0 mode=ARMED"
+ARMED = f"j={HOME} seq=0 tokens=5 ms=0 hb=0 mode=ARMED"  # heartbeat fresh at now=0
 
 
 def verdict(reply: str) -> tuple[str, str | None]:
@@ -307,7 +307,7 @@ def test_grip_negative(gate: Gate) -> None:
 # ---------------------------------------------------------------- R-AUTH-01
 
 def st(seq: int = 0, tokens: float = 5, mode: str = "ARMED", j: str = HOME) -> str:
-    return f"j={j} seq={seq} tokens={tokens} ms=0 mode={mode}"
+    return f"j={j} seq={seq} tokens={tokens} ms=0 hb=0 mode={mode}"
 
 
 @pytest.mark.parametrize("line", [
@@ -623,3 +623,53 @@ def test_crlf_is_accepted_bare_cr_is_not(gate: Gate) -> None:
 def test_harness_hex_rejects_bad_input(gate: Gate, arg: str) -> None:
     out = gate.run([f"@hex {arg}"])
     assert out[0].startswith("ERR "), out[0]
+
+
+# ---------------------------------------------------------------- R-WDG-01 on RESUME (D-24)
+
+def resume_at(gate: Gate, now: int, hb: str) -> list[str]:
+    return gate.run([f"@state j={HOME} seq=0 tokens=5 ms=0 hb={hb} mode=HOLD",
+                     "@path admin", f"@now {now}", "RESUME", "@dump"])
+
+
+def test_resume_refused_before_any_heartbeat(gate: Gate) -> None:
+    out = resume_at(gate, 0, "-1")
+    assert verdict(out[3]) == ("REJ", "R-WDG-01"), out[3]
+    assert field(out[3], "hb") == "-1"
+    assert field(out[3], "msg") == "no heartbeat from the planner; cannot resume"
+    assert "mode=HOLD" in out[4]
+
+
+def test_resume_heartbeat_age_boundary(gate: Gate) -> None:
+    ok = resume_at(gate, 1300, "1000")      # 300 ms old: still fresh
+    stale = resume_at(gate, 1301, "1000")   # 301 ms old: stale
+    assert ok[3].startswith("OK ") and "mode=ARMED" in ok[4]
+    assert verdict(stale[3]) == ("REJ", "R-WDG-01")
+    assert field(stale[3], "hb") == "301" and field(stale[3], "lim") == "300"
+    assert "mode=HOLD" in stale[4]
+
+
+def test_hb_refreshes_the_heartbeat(gate: Gate) -> None:
+    out = gate.run([f"@state j={HOME} seq=0 tokens=5 ms=0 hb=-1 mode=HOLD", "@now 5000",
+                    "HB seq=1", "@path admin", "@now 5250", "RESUME", "@dump"])
+    assert out[2].startswith("OK ")
+    assert out[5].startswith("OK ")
+    assert "hb=5000" in out[6] and "mode=ARMED" in out[6]
+
+
+def test_refused_hb_does_not_refresh(gate: Gate) -> None:
+    out = gate.run([f"@state j={HOME} seq=5 tokens=5 ms=0 hb=-1 mode=HOLD", "HB seq=5", "@dump"])
+    assert verdict(out[1]) == ("REJ", "R-SEQ-01")
+    assert "hb=-1" in out[2]
+
+
+def test_fault_is_reported_before_heartbeat(gate: Gate) -> None:
+    out = gate.run([f"@state j={HOME} seq=0 tokens=5 ms=0 hb=-1 mode=FAULT", "@path admin",
+                    "RESUME"])
+    assert verdict(out[2]) == ("REJ", "R-WDG-02")
+
+
+def test_estop_needs_no_heartbeat(gate: Gate) -> None:
+    out = gate.run([f"@state j={HOME} seq=0 tokens=5 ms=0 hb=-1 mode=ARMED", "@path admin",
+                    "ESTOP", "@dump"])
+    assert out[2].startswith("OK ") and "mode=HOLD" in out[3]

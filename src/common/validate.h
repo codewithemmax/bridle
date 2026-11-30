@@ -27,6 +27,8 @@ typedef struct {
     uint32_t last_seq;    /* last accepted seq */
     float tokens;         /* rate bucket */
     uint64_t last_ms;     /* time of the last bucket update */
+    uint64_t last_hb_ms;  /* time of the last accepted HB */
+    int hb_seen;          /* 0 until the first accepted HB */
     gate_mode_t mode;
 } gate_state_t;
 

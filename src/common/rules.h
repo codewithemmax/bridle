@@ -28,6 +28,8 @@
 #define MSG_RATE_01 "commands are coming too fast"
 #define MSG_WDG_02 "arm is holding; operator must resume"
 #define MSG_WDG_02_FAULT "motor fault; resume not allowed"
+#define MSG_WDG_01 "lost contact with planner; holding"
+#define MSG_WDG_01_RESUME "no heartbeat from the planner; cannot resume"
 #define MSG_ZONE_01 "path enters the space around the user's head"
 #define MSG_ZONE_02 "too fast near the user"
 #define MSG_ZONE_03 "path would hit the table"

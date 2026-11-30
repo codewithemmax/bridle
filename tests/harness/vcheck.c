@@ -2,7 +2,7 @@
  * Lines starting with @ drive the harness; every other line goes to gate_check
  * and prints exactly one reply line. Host-only test tool, never built for QNX.
  *
- *   @state j=a,b,c,d g=G seq=N tokens=T ms=M mode=ARMED|HOLD|FAULT  (any subset)
+ *   @state j=a,b,c,d g=G seq=N tokens=T ms=M hb=MS|-1 mode=ARMED|HOLD|FAULT  (any subset)
  *   @now MS         set the clock passed to gate_check
  *   @path cmd|admin choose the channel
  *   @hex HEX        send raw bytes (decoded from hex) as one line
@@ -63,6 +63,12 @@ static void do_state(char *args)
             g_st.last_seq = (uint32_t)strtoul(tok + 4, NULL, 10);
         } else if (strncmp(tok, "tokens=", 7) == 0) {
             g_st.tokens = strtof(tok + 7, NULL);
+        } else if (strcmp(tok, "hb=-1") == 0) {
+            g_st.hb_seen = 0;
+            g_st.last_hb_ms = 0;
+        } else if (strncmp(tok, "hb=", 3) == 0) {
+            g_st.hb_seen = 1;
+            g_st.last_hb_ms = strtoull(tok + 3, NULL, 10);
         } else if (strncmp(tok, "ms=", 3) == 0) {
             g_st.last_ms = strtoull(tok + 3, NULL, 10);
         } else if (strcmp(tok, "mode=ARMED") == 0) {
@@ -81,9 +87,10 @@ static void do_state(char *args)
 
 static void do_dump(void)
 {
-    printf("STATE j=%.3f,%.3f,%.3f,%.3f g=%.3f seq=%u tokens=%.3f ms=%llu mode=%s\n",
+    printf("STATE j=%.3f,%.3f,%.3f,%.3f g=%.3f seq=%u tokens=%.3f ms=%llu hb=%lld mode=%s\n",
            g_st.j[0], g_st.j[1], g_st.j[2], g_st.j[3], g_st.grip, g_st.last_seq,
-           g_st.tokens, (unsigned long long)g_st.last_ms, mode_name(g_st.mode));
+           g_st.tokens, (unsigned long long)g_st.last_ms,
+           g_st.hb_seen ? (long long)g_st.last_hb_ms : -1LL, mode_name(g_st.mode));
 }
 
 static void do_last(void)

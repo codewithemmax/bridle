@@ -469,14 +469,29 @@ static int rule_mode(const gate_state_t *in, const cmd_t *c, fail_t *fl)
     return -1;
 }
 
-/* RESUME cannot re-arm a motor fault. */
-static int rule_resume(const gate_state_t *in, const cmd_t *c, fail_t *fl)
+/* RESUME cannot re-arm a motor fault (D-21), and needs a live heartbeat so
+ * the arm is never armed into an instant re-hold (D-24, R-WDG-01). */
+static int rule_resume(const gate_state_t *in, const cmd_t *c, uint64_t now_ms, fail_t *fl)
 {
-    if (c->verb != VB_RESUME || in->mode != MODE_FAULT) {
+    if (c->verb != VB_RESUME) {
         return 0;
     }
-    fail_set(fl, R_WDG_02, MSG_WDG_02_FAULT);
-    (void)snprintf(fl->detail, sizeof(fl->detail), "mode=FAULT");
+    if (in->mode == MODE_FAULT) {
+        fail_set(fl, R_WDG_02, MSG_WDG_02_FAULT);
+        (void)snprintf(fl->detail, sizeof(fl->detail), "mode=FAULT");
+        return -1;
+    }
+    uint64_t age = (now_ms > in->last_hb_ms) ? now_ms - in->last_hb_ms : 0u;
+    if (in->hb_seen && age <= LIM_HB_TIMEOUT_MS) {
+        return 0;
+    }
+    fail_set(fl, R_WDG_01, MSG_WDG_01_RESUME);
+    if (in->hb_seen) {
+        (void)snprintf(fl->detail, sizeof(fl->detail), "hb=%llu lim=%u",
+                       (unsigned long long)age, LIM_HB_TIMEOUT_MS);
+    } else {
+        (void)snprintf(fl->detail, sizeof(fl->detail), "hb=-1 lim=%u", LIM_HB_TIMEOUT_MS);
+    }
     return -1;
 }
 
@@ -659,7 +674,8 @@ static void reply_rej(verdict_t *out, uint32_t seq, const fail_t *fl)
     }
 }
 
-static void accept(const gate_state_t *in, const cmd_t *c, verdict_t *out, gate_state_t *next)
+static void accept(const gate_state_t *in, const cmd_t *c, uint64_t now_ms, verdict_t *out,
+                   gate_state_t *next)
 {
     uint32_t eta = 0;
     out->ok = 1;
@@ -686,6 +702,8 @@ static void accept(const gate_state_t *in, const cmd_t *c, verdict_t *out, gate_
         break;
     case VB_HB:
         out->action = ACT_HB;
+        next->last_hb_ms = now_ms;
+        next->hb_seen = 1;
         break;
     case VB_RESUME:
         out->action = ACT_RESUME;
@@ -746,10 +764,10 @@ void gate_check(const gate_state_t *in, gate_path_t path, const char *line,
         rule_seq(in, &c, &fl) != 0 ||             /* R-SEQ-01 */
         rule_rate(in, &c, now_ms, next, &fl) != 0 || /* R-RATE-01 */
         rule_mode(in, &c, &fl) != 0 ||            /* R-WDG-02 */
-        rule_resume(in, &c, &fl) != 0 ||          /* RESUME in FAULT */
+        rule_resume(in, &c, now_ms, &fl) != 0 ||  /* RESUME: FAULT, stale heartbeat */
         verb_rules(in, &c, &fl) != 0) {           /* R-JL-0n, R-VEL-01, R-ZONE, R-GRIP-01 */
         reply_rej(out, seq, &fl);
         return;
     }
-    accept(in, &c, out, next);
+    accept(in, &c, now_ms, out, next);
 }

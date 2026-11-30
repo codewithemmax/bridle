@@ -7,6 +7,7 @@
 #include <time.h>
 
 #include "armgate.h"
+#include "rules.h"
 
 uint64_t armgate_now_ms(void)
 {
@@ -98,11 +99,16 @@ void armgate_command(armgate_t *g, gate_path_t path, const char *line, char *rep
     (void)snprintf(reply, reply_size, "%s", v.reply);
 }
 
+/* R-WDG-01: an armed arm with no heartbeat for 300 ms holds and stops. */
 void armgate_tick_checks(armgate_t *g, uint64_t now_ms)
 {
-    /* R-WDG-01 arrives in T-1.9. */
-    (void)g;
-    (void)now_ms;
+    if (g->st.mode != MODE_ARMED) {
+        return;
+    }
+    uint64_t age = (now_ms > g->st.last_hb_ms) ? now_ms - g->st.last_hb_ms : 0u;
+    if (!g->st.hb_seen || age > LIM_HB_TIMEOUT_MS) {
+        armgate_hold(g, R_WDG_01);
+    }
 }
 
 static const char *mode_name(gate_mode_t m)
@@ -112,6 +118,16 @@ static const char *mode_name(gate_mode_t m)
     case MODE_HOLD: return "HOLD";
     default: return "FAULT";
     }
+}
+
+/* Heartbeat age in ms, or -1 before the first one. Caller holds the lock. */
+static long long hb_age(const armgate_t *g)
+{
+    if (!g->st.hb_seen) {
+        return -1;
+    }
+    uint64_t now = armgate_now_ms();
+    return (now > g->st.last_hb_ms) ? (long long)(now - g->st.last_hb_ms) : 0;
 }
 
 size_t armgate_snapshot(armgate_t *g, char *buf, size_t size)
@@ -124,7 +140,7 @@ size_t armgate_snapshot(armgate_t *g, char *buf, size_t size)
                      "ST tick=%u mode=%s j=%.1f,%.1f,%.1f,%.1f g=%.1f hb=%lld jit=%u jmax=%u "
                      "miss=%u ok=%u rej=%u last=%s frac=%.2f\n",
                      g->tick, mode_name(g->st.mode), (double)g->st.j[0], (double)g->st.j[1],
-                     (double)g->st.j[2], (double)g->st.j[3], (double)g->st.grip, -1LL, g->jit_us,
+                     (double)g->st.j[2], (double)g->st.j[3], (double)g->st.grip, hb_age(g), g->jit_us,
                      g->jmax_us, g->miss, g->n_ok, g->n_rej, g->last, (double)g->frac);
         (void)pthread_mutex_unlock(&g->lock);
     }

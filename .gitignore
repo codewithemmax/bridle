@@ -1,0 +1,48 @@
+# Secrets (CLAUDE.md Rule 6). Only .env.example is committed.
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.lic
+*license*.txt
+!LICENSE
+
+# QNX SDP and VM images never go in the repo
+qnx800/
+bridle-vm/
+*.vmdk
+*.qcow2
+disk-qemu
+ifs.bin
+*.ifs
+
+# Build output
+build/
+*.o
+*.a
+*.so
+
+# Python
+host/.venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Web (Bun)
+web/node_modules/
+web/dist/
+
+# Trace raw captures (parsed JSON in traces/ is committed)
+traces/raw/
+
+# Windows and editor leftovers
+*:Zone.Identifier
+*Zone.Identifier
+Thumbs.db
+.DS_Store
+*.swp
+
+# Local Claude Code settings
+.claude/settings.local.json

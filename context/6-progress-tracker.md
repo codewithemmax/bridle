@@ -30,7 +30,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 - [x] T-0.5 Message passing test: name_attach/MsgSend server and client, ALLOW/BLOCK (30 Nov)
 - [x] T-0.6 TCP echo on 7001 (needs -lsocket), Python round trip from WSL (30 Nov)
 - [x] T-0.7 Claude Code installed in WSL (30 Nov)
-- [ ] T-0.8 Repo layout per context/4 section 1; scripts run.sh, build.sh, deploy.sh, test.sh; .gitignore; .env.example
+- [x] T-0.8 Repo layout per context/4 section 1; scripts run.sh, build.sh, deploy.sh, test.sh; .gitignore; .env.example
 - [ ] T-0.9 docs/: design.docx to design.md (pandoc), design-handoff.md, canvas HTML and board PNGs in docs/design/
 - [ ] T-0.10 LICENSE (open question OQ-1)
 - [ ] T-0.11 Day checks: instrumented procnto and tracelogger as root; procnto -P value; `on -u` and `on -T` syntax; non-root user can open TCP sockets; PLMS present in this SDP; Claude API tool calling works and reply time from Lagos; Web Speech API in Chrome/Edge
@@ -211,3 +211,4 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | T-0.5 | Emmanuel | ~/mp/server.c, client.c | 45 → ALLOW, 120 → BLOCK |
 | 2026-11-30 | T-0.6 | Emmanuel | ~/tcp/echo.c | Python got "QNX got: hello bridle" |
 | 2026-11-30 | T-0.7 | Emmanuel | ~/.local/bin/claude | `claude --version` |
+| 2026-11-30 | T-0.8 | Claude Code | .gitignore, .env.example, README.md, scripts/{env,run,build,deploy,test}.sh; removed empty ui/, src/{gate,sim,proxy} | build.sh and test.sh exit 0 with skips; qcc probe built QNX ELF with -Werror -lsocket; run.sh booted VM, ssh uname OK; G11 clean |

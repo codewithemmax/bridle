@@ -47,7 +47,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 
 ### Epic 1: Gate core (validate.c, armgate, armsim)
 - [x] T-1.1 limits.h, rules.h, proto.h
-- [ ] T-1.2 tests/harness/vcheck.c, pytest scaffold, attacks.yaml skeleton
+- [x] T-1.2 tests/harness/vcheck.c, pytest scaffold, attacks.yaml skeleton
 - [ ] T-1.3 R-FMT-01, R-FMT-02
 - [ ] T-1.4 R-JL-0n, R-VEL-01, R-GRIP-01
 - [ ] T-1.5 R-SEQ-01, R-RATE-01, R-AUTH-01, R-WDG-02 (mode)
@@ -231,3 +231,4 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | T-0.10 | Claude Code | LICENSE | Official text from apache.org/licenses/LICENSE-2.0.txt, 202 lines, sha256 cfc7749b...; README points to it; G11 clean |
 | 2026-11-30 | T-0.11 (partial) | Claude Code | context/6-progress-tracker.md | QNX day checks run in VM over ssh; results under T-0.11; API and Web Speech pending |
 | 2026-11-30 | T-1.1 | Claude Code | src/common/limits.h, rules.h, proto.h, validate.h | Header TU builds with gcc -Wall -Wextra -Werror -pedantic and qcc -Werror; motor_reply_t 40 bytes |
+| 2026-11-30 | T-1.2 | Claude Code | src/common/validate.c (fail-closed stub), tests/harness/vcheck.c, tests/conftest.py, tests/test_rules.py, tests/attacks.yaml | test.sh: gcc vcheck -Werror OK, pytest 3 passed 12 skipped (as_sent pending); qcc validate.c OK |

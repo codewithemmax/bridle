@@ -63,7 +63,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 - [x] T-2.1 aiproxy: TCP 7001 to /dev/arm/cmd
 - [x] T-2.2 paneld: state on TCP 7002 at 30 Hz; ESTOP and RESUME to admin; boot log lines
 - [x] T-2.3 Separate non-root users (gate, motor, planner, operator, monitor); deploy.sh starts each as its user
-- [ ] T-2.4 Sandbox proofs: as planner, open /dev/motor refused, slay armgate not permitted, write /dev/arm/admin refused
+- [x] T-2.4 Sandbox proofs: as planner, open /dev/motor refused, slay armgate not permitted, write /dev/arm/admin refused
 - [ ] T-2.5 pidin shot: armgate tick thread at 70, user gate
 
 ### Epic 3: Host app (Python)
@@ -267,3 +267,4 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | T-2.2 | Claude Code | src/paneld/main.c | live from WSL on 127.0.0.1:7002: 20 BOOT lines on connect; ST frames 33 Hz (host time; guest clock runs fast in QEMU); ESTOP -> OK; RESUME without heartbeat -> REJ R-WDG-01 from the gate; MOVE -> local REJ R-AUTH-01, not forwarded |
 | 2026-11-30 | T-2.1 | Claude Code | src/aiproxy/main.c | live from Python on 127.0.0.1:7001: MOVE OK; ZONE-01, AUTH-01, FMT-02 replies; 300-char line passed truncated and refused FMT-01; second client gets its own reply; round trip 0.29 to 0.92 ms (example run, QEMU); heartbeat on a separate connection kept the gate ARMED until the probe's seq mix-up let R-WDG-01 hold it, as designed |
 | 2026-11-30 | T-2.3 | Claude Code | scripts/vm-users.sh, scripts/deploy.sh, src/common/users.h, privdrop.h, src/armgate/resmgr.c, src/armsim/resmgr.c | vm-users.sh idempotent (second run adds nothing); ls -l: admin operator 0600, cmd gate:planner 0660, state gate 0444, /dev/motor gate 0600, /dev/motor/state motor 0444; pidin: armgate uid 2001 tick 70f, armsim uid 2002 brake 72f, paneld 2004 at 15, aiproxy 2003 at 10; first drop capped both at 63f, fixed by keeping PROCMGR_AID_PRIORITY (all other abilities denied and locked); end to end RESUME, MOVE, ESTOP with no root process |
+| 2026-11-30 | T-2.4 | Claude Code | scripts/sandbox.sh | scripts/sandbox.sh exit 0, 8 of 8 PASS: as planner (uid 2003) open /dev/motor and write /dev/arm/admin Permission denied, slay armgate/armsim leave them running, kill -9 armgate Operation not permitted; controls: planner writes cmd and reads state, operator ESTOP OK. A first kill check passed for the wrong reason (kill is a shell builtin); fixed to require 'not permitted' |

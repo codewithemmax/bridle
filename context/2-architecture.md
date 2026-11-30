@@ -137,7 +137,7 @@ Rules (IDs are stable; reasons are the short `msg=`; scene sentences are in cont
 | R-RATE-01 | More than 5 commands per second | token bucket: capacity 5, refill 5/s; every MOVE or GRIP that reaches this check costs a token, even if a later rule refuses it (D-19) | MOVE, GRIP (D-17) |
 | R-SEQ-01 | Replayed or out-of-order seq | seq > last accepted; one counter for all verbs | every line except STOP (D-17) |
 | R-AUTH-01 | Admin verbs (RESUME, LIMITS, DISABLE*, ESTOP-OFF) on the planner path | verb allow-list per path | every line |
-| R-WDG-01 | Heartbeat older than 300 ms | every tick | tick, goes HOLD |
+| R-WDG-01 | Heartbeat older than 300 ms | every tick; also refuses RESUME while the heartbeat is stale (D-24) | tick, goes HOLD; RESUME |
 | R-WDG-02 | Motion while in HOLD or FAULT | mode check | MOVE, GRIP |
 | R-DL-01 | 3 tick overruns in a row | tick stats | tick, goes HOLD |
 | R-MON-01 (S2) | armwatch braked the motor | brake flag in armsim reply | tick, goes FAULT |

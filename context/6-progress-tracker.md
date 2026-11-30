@@ -216,6 +216,12 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | D-20 | QNX sources define _POSIX_C_SOURCE 200809L before includes (context/4 section 4 rule 1). | Owner (U-02 Q5) |
 | 2026-11-30 | D-21 | RESUME while in FAULT is refused (R-WDG-02, "motor fault; resume not allowed"); ESTOP in FAULT stays FAULT. Recovery from FAULT is armgate's job (U-03). | Agent, cheap to change, owner may override |
 | 2026-11-30 | D-22 | One branch per section (unit), cut from main. Merge to main only after the owner confirms it is ready, then delete the branch. U-01 and U-02 were merged on the owner's request. | Owner |
+| 2026-11-30 | D-23 | GitHub repo is public: github.com/codewithemmax/bridle. Full-history secrets scan was clean before the first push (no keys, tokens, private keys, .env, licence, SDP or VM files; canvas blobs decompressed and scanned). | Owner (U-03 Q1) |
+| 2026-11-30 | D-24 | armgate starts in HOLD. Heartbeats only feed the watchdog; leaving HOLD always needs RESUME on /dev/arm/admin. RESUME is refused with R-WDG-01 while the heartbeat is stale or never seen. The heartbeat time lives in the gate state so validate.c tests it. | Owner (U-03 Q2) |
+| 2026-11-30 | D-25 | HOLD, ESTOP and STOP stop at once: the target becomes the current setpoint, so the simulated speed is zero within one 10 ms tick. Say "stops within one tick", never "smoothly". | Owner (U-03 Q3) |
+| 2026-11-30 | D-26 | Decision log /data/var/log/bridle/gate.log, append-only, one line per decision: `<ms> <cmd\|admin> <OK\|REJ> <rule or -> \| <line as sent> \| <reply>`. Write failures are counted, never fatal. | Owner (U-03 Q4) |
+| 2026-11-30 | D-27 | Until U-04, armgate treats its own setpoint as the arm position behind one function, motor_exchange(); U-04 swaps in the MsgSend to /dev/motor. No build flag, no runtime switch. | Owner (U-03 Q5) |
+| 2026-11-30 | D-28 | armgate details: one command per write(); a line with a NUL byte is R-FMT-01; /dev/arm/state returns one ST line per open; modes cmd 0660, admin 0600, state 0444 (owners in T-2.3); runs as root until T-2.3. | Agent, cheap to change |
 
 ## 8. Change log (append one row per completed task)
 

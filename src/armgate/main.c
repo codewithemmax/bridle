@@ -10,6 +10,7 @@ static armgate_t s_gate;
 int main(void)
 {
     armgate_init(&s_gate, armgate_now_ms());
+    (void)armgate_log_open(); /* failures are counted, never fatal (D-26) */
     if (armgate_tick_start(&s_gate) != 0) {
         fprintf(stderr, "armgate: cannot start the tick thread\n");
         return 1;

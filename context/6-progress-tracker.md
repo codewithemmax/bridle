@@ -57,7 +57,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 - [x] T-1.9 Heartbeat watchdog R-WDG-01 (HOLD), RESUME and ESTOP on admin; start in HOLD
 - [ ] T-1.10 armsim: /dev/motor (gate only), setpoint MsgSend, 30 ms brake watchdog, /dev/motor/state
 - [ ] T-1.11 Trace user events 100, 101, 102
-- [ ] T-1.12 Decision log /data/var/log/bridle/gate.log per D-26 (found in U-03: no task covered it)
+- [x] T-1.12 Decision log /data/var/log/bridle/gate.log per D-26 (found in U-03: no task covered it)
 
 ### Epic 2: QNX services and sandbox
 - [ ] T-2.1 aiproxy: TCP 7001 to /dev/arm/cmd
@@ -250,3 +250,4 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | T-1.7 | Claude Code | src/armgate/armgate.h, control.c, resmgr.c, main.c | qcc -Werror clean; live in VM: ls -l /dev/arm shows admin 0600, cmd 0660, state 0444; HOLD refuses MOVE (R-WDG-02), RESUME then MOVE OK; ZONE-01, SEQ-01, AUTH-01 (cmd and admin), GRIP-01, FMT-01 replies correct; two clients get their own replies; 200-byte write, NUL byte FMT-01; CRLF OK; state is read-only |
 | 2026-11-30 | T-1.8 | Claude Code | src/armgate/tick.c, motor.c, armgate.h, control.c, main.c, src/common/limits.h | pidin: tick thread 70f; idle 2 s miss=0 jmax 1758 us; MOVE to cup over 2000 ms tracked frac 0 to 1, ends exactly on target; STOP mid-move freezes the joints; first build held on R-DL-01 because the release grid was anchored before timer_settime, fixed by anchoring on the first pulse (measured in QEMU, relative behaviour only) |
 | 2026-11-30 | T-1.9 | Claude Code | src/common/validate.c, validate.h, rules.h, src/armgate/control.c, tests/harness/vcheck.c, tests/test_rules.py | 182 passed (RESUME heartbeat boundary 300/301 ms, never seen, FAULT first, ESTOP free); live: boot HOLD hb=-1 RESUME refused R-WDG-01; with HB every 100 ms RESUME and MOVE OK; HB stopped mid-move gives HOLD by hb=398 ms, joints frozen, MOVE R-WDG-02, RESUME R-WDG-01 while stale |
+| 2026-11-30 | T-1.12 | Claude Code | src/armgate/log.c, armgate.h, control.c, main.c | live: /data/var/log/bridle/gate.log created 0640; 7 decisions logged in D-26 format; NUL as \x01, backslash as \\, CRLF dropped, | kept; written after the lock, resmgr thread only |

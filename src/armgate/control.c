@@ -97,6 +97,8 @@ void armgate_command(armgate_t *g, gate_path_t path, const char *line, char *rep
     }
     (void)pthread_mutex_unlock(&g->lock);
     (void)snprintf(reply, reply_size, "%s", v.reply);
+    /* File I/O after the lock is released, so the tick never waits on it. */
+    armgate_log_decision(now, path, v.ok, v.rule, line, v.reply);
 }
 
 /* R-WDG-01: an armed arm with no heartbeat for 300 ms holds and stops. */

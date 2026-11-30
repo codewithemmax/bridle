@@ -13,8 +13,8 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 
 | Field | Value |
 |---|---|
-| Today | Mon 30 Nov 2026 |
-| Phase | U-02 done (validate.c, fk.c, 150 tests). U-01 open only for T-0.11 owner checks. U-03 armgate next. |
+| Today | Tue 1 Dec 2026 |
+| Phase | U-03 armgate done on branch feat/u03-armgate (T-1.7, T-1.8, T-1.9, T-1.11, T-1.12), waiting for owner OK to merge. U-01 open only for T-0.11 owner checks. Next: U-04 armsim. |
 | Next milestone | M1, Thu 3 Dec 23:59: `echo MOVE ... > /dev/arm/cmd` in the QNX shell moves the browser arm |
 | Days left | 14 working days to internal submit |
 | Open blockers | None |

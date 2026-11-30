@@ -61,7 +61,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 
 ### Epic 2: QNX services and sandbox
 - [ ] T-2.1 aiproxy: TCP 7001 to /dev/arm/cmd
-- [ ] T-2.2 paneld: state on TCP 7002 at 30 Hz; ESTOP and RESUME to admin; boot log lines
+- [x] T-2.2 paneld: state on TCP 7002 at 30 Hz; ESTOP and RESUME to admin; boot log lines
 - [ ] T-2.3 Separate non-root users (gate, motor, planner, operator, monitor); deploy.sh starts each as its user
 - [ ] T-2.4 Sandbox proofs: as planner, open /dev/motor refused, slay armgate not permitted, write /dev/arm/admin refused
 - [ ] T-2.5 pidin shot: armgate tick thread at 70, user gate
@@ -264,3 +264,4 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | T-1.11 | Claude Code | src/armgate/trace.c, armgate.h, tick.c, control.c | tracelogger -n 4 capture parsed with traceprinter: USREVENT 100/101/102 present; 22 ticks, gap mean 10.50 ms (min 9.64, max 20.02), tick work 14 to 47 us; decisions (seq, ok) logged. Example run, measured in QEMU, relative behaviour only |
 | 2026-11-30 | T-1.10 | Claude Code | src/armsim/main.c, motor.c, resmgr.c, armsim.h; src/armgate/motor.c, tick.c, main.c, armgate.h; src/common/proto.h, motor_dcmd.h, rules.h, validate.c; tests/test_rules.py | live: /dev/motor 0600, /dev/motor/state 0444; uid 1003 cannot open /dev/motor, can read state; devctl through state or a read-only open refused (EPERM) even for root; brake thread 72f; slay armgate x5 braked at 29.6, 25.3, 27.1, 25.2, 25.6 ms (example run, QEMU); restarted armgate resumes from the held pose in HOLD and releases the brake; slay armsim latches FAULT, RESUME and MOVE refused. Owner user for /dev/motor comes with T-2.3 |
 | 2026-12-01 | T-1.8 fix | Claude Code | src/armgate/tick.c | Fixed-grid lateness drifted into ~95% false overruns over minutes (303 of 317 ticks); per-tick lateness gives 1 to 3 scattered overruns per 3 s and no false holds; a stall over 25 ms now holds at once (D-38). Example run, measured in QEMU, relative behaviour only |
+| 2026-11-30 | T-2.2 | Claude Code | src/paneld/main.c | live from WSL on 127.0.0.1:7002: 20 BOOT lines on connect; ST frames 33 Hz (host time; guest clock runs fast in QEMU); ESTOP -> OK; RESUME without heartbeat -> REJ R-WDG-01 from the gate; MOVE -> local REJ R-AUTH-01, not forwarded |

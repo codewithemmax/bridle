@@ -463,7 +463,7 @@ static int rule_mode(const gate_state_t *in, const cmd_t *c, fail_t *fl)
     if (in->mode == MODE_ARMED) {
         return 0;
     }
-    fail_set(fl, R_WDG_02, MSG_WDG_02);
+    fail_set(fl, R_WDG_02, in->mode == MODE_HOLD ? MSG_WDG_02 : MSG_WDG_02_FAULT_MOVE);
     (void)snprintf(fl->detail, sizeof(fl->detail), "mode=%s",
                    in->mode == MODE_HOLD ? "HOLD" : "FAULT");
     return -1;

@@ -55,7 +55,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 - [x] T-1.7 armgate resource manager: /dev/arm/cmd (write line, read reply), /dev/arm/state, /dev/arm/admin, per-OCB replies, mode bits
 - [x] T-1.8 Tick thread: 10 ms timer pulse, FIFO 70, rate-limited interpolation, tick stats, R-DL-01
 - [x] T-1.9 Heartbeat watchdog R-WDG-01 (HOLD), RESUME and ESTOP on admin; start in HOLD
-- [ ] T-1.10 armsim: /dev/motor (gate only), setpoint MsgSend, 30 ms brake watchdog, /dev/motor/state
+- [x] T-1.10 armsim: /dev/motor (gate only), setpoint MsgSend, 30 ms brake watchdog, /dev/motor/state
 - [x] T-1.11 Trace user events 100, 101, 102
 - [x] T-1.12 Decision log /data/var/log/bridle/gate.log per D-26 (found in U-03: no task covered it)
 
@@ -227,6 +227,7 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-12-01 | D-30 | armgate FAULT (devctl error or brake flag in a motor reply) is latched for the life of that process: every motion command and RESUME refused, setpoints stop so the motor brakes. The operator restarts armgate; the new one reads the motor position and starts in HOLD. | Owner (U-04 Q2) |
 | 2026-12-01 | D-31 | armsim starts first at the rest pose and owns joint state across armgate restarts. armgate queries the motor position at start; no /dev/motor within 2 s means it starts in FAULT. The motor is an ideal servo: position = setpoint. | Owner (U-04 Q3) |
 | 2026-12-01 | D-32 | Gate to motor uses devctl() on an fd opened O_RDWR on /dev/motor (DCMD_MOTOR_XCHG, DCMD_MOTOR_QUERY), not a raw message type, so the open's permission check guards it: readers of /dev/motor/state cannot send setpoints. Brake check on its own 10 ms timer at FIFO 72. /dev/motor 0600, /dev/motor/state 0444 (owners in T-2.3). Brake events logged with the setpoint age. | Agent, cheap to change |
+| 2026-12-01 | D-33 | Motor brakes when the last setpoint is older than 25 ms, checked every 5 ms, so it brakes within 30 ms of the last setpoint (first build used 30 ms checked every 10 ms and braked at 34.8 ms). | Agent, cheap to change |
 
 ## 8. Change log (append one row per completed task)
 
@@ -256,3 +257,4 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | T-1.9 | Claude Code | src/common/validate.c, validate.h, rules.h, src/armgate/control.c, tests/harness/vcheck.c, tests/test_rules.py | 182 passed (RESUME heartbeat boundary 300/301 ms, never seen, FAULT first, ESTOP free); live: boot HOLD hb=-1 RESUME refused R-WDG-01; with HB every 100 ms RESUME and MOVE OK; HB stopped mid-move gives HOLD by hb=398 ms, joints frozen, MOVE R-WDG-02, RESUME R-WDG-01 while stale |
 | 2026-11-30 | T-1.12 | Claude Code | src/armgate/log.c, armgate.h, control.c, main.c | live: /data/var/log/bridle/gate.log created 0640; 7 decisions logged in D-26 format; NUL as \x01, backslash as \\, CRLF dropped, | kept; written after the lock, resmgr thread only |
 | 2026-11-30 | T-1.11 | Claude Code | src/armgate/trace.c, armgate.h, tick.c, control.c | tracelogger -n 4 capture parsed with traceprinter: USREVENT 100/101/102 present; 22 ticks, gap mean 10.50 ms (min 9.64, max 20.02), tick work 14 to 47 us; decisions (seq, ok) logged. Example run, measured in QEMU, relative behaviour only |
+| 2026-11-30 | T-1.10 | Claude Code | src/armsim/main.c, motor.c, resmgr.c, armsim.h; src/armgate/motor.c, tick.c, main.c, armgate.h; src/common/proto.h, motor_dcmd.h, rules.h, validate.c; tests/test_rules.py | live: /dev/motor 0600, /dev/motor/state 0444; uid 1003 cannot open /dev/motor, can read state; devctl through state or a read-only open refused (EPERM) even for root; brake thread 72f; slay armgate x5 braked at 29.6, 25.3, 27.1, 25.2, 25.6 ms (example run, QEMU); restarted armgate resumes from the held pose in HOLD and releases the brake; slay armsim latches FAULT, RESUME and MOVE refused. Owner user for /dev/motor comes with T-2.3 |

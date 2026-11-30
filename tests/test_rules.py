@@ -462,7 +462,9 @@ def test_wdg02_no_motion_unless_armed(gate: Gate, mode: str, line: str) -> None:
     reply = gate.one(line, state=st(mode=mode))
     assert verdict(reply) == ("REJ", "R-WDG-02")
     assert field(reply, "mode") == mode
-    assert field(reply, "msg") == "arm is holding; operator must resume"
+    expected = {"HOLD": "arm is holding; operator must resume",
+                "FAULT": "motor fault; nothing will move"}[mode]
+    assert field(reply, "msg") == expected
 
 
 @pytest.mark.parametrize("line", ["HB seq=1", "STOP seq=1"])

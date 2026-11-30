@@ -62,6 +62,18 @@ static void step_motion(armgate_t *g, uint64_t now_ms, float dt_s)
     }
 }
 
+void armgate_fault(armgate_t *g, const char *why)
+{
+    g->st.mode = MODE_FAULT;
+    for (int k = 0; k < LIM_NJOINTS; k++) {
+        g->start[k] = g->st.j[k];
+        g->target[k] = g->st.j[k];
+    }
+    g->move_ms = 0;
+    g->frac = 1.0f;
+    (void)snprintf(g->last, sizeof(g->last), "FAULT:%s:0", why);
+}
+
 /* Enter HOLD for a tick-side rule and stop where the arm is (D-25). */
 void armgate_hold(armgate_t *g, const char *rule)
 {
@@ -91,15 +103,21 @@ static void tick_once(armgate_t *g, uint64_t release_ns, uint64_t start_ns, floa
     armgate_tick_checks(g, now_ms);
     g->st.grip = g->grip_target;
 
-    float pos[LIM_NJOINTS];
-    float grip = 0.0f;
-    if (motor_exchange(g->st.j, g->st.grip, pos, &grip) != 0) {
-        g->st.mode = MODE_FAULT;
-    } else {
-        for (int k = 0; k < LIM_NJOINTS; k++) {
-            g->st.j[k] = pos[k];
+    /* In FAULT the gate stops sending setpoints, so the motor brakes (D-30). */
+    if (g->st.mode != MODE_FAULT) {
+        float pos[LIM_NJOINTS];
+        float grip = 0.0f;
+        uint32_t flags = 0;
+        if (motor_exchange(tick, g->st.j, g->st.grip, pos, &grip, &flags) != 0) {
+            armgate_fault(g, "motor-lost");
+        } else if ((flags & MOTOR_FLAG_BRAKE) != 0u) {
+            armgate_fault(g, "motor-brake");
+        } else {
+            for (int k = 0; k < LIM_NJOINTS; k++) {
+                g->st.j[k] = pos[k];
+            }
+            g->st.grip = grip;
         }
-        g->st.grip = grip;
     }
 
     /* Timing: lateness of the start, and the deadline 2 ms after release. */

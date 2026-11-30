@@ -55,9 +55,12 @@ void armgate_tick_checks(armgate_t *g, uint64_t now_ms);
 int armgate_tick_start(armgate_t *g);
 void armgate_hold(armgate_t *g, const char *rule); /* caller holds the lock */
 
-/* motor.c: exchange one setpoint with the motor. 0 on success. */
-int motor_exchange(const float sp[LIM_NJOINTS], float grip, float pos[LIM_NJOINTS],
-                   float *grip_out);
+/* motor.c: devctl link to armsim (D-32). 0 on success, -1 on any failure. */
+int motor_open(float pos[LIM_NJOINTS], float *grip);
+int motor_exchange(uint32_t tick, const float sp[LIM_NJOINTS], float grip,
+                   float pos[LIM_NJOINTS], float *grip_out, uint32_t *flags);
+/* Latch FAULT (D-30): stop where the arm is; caller holds the lock. */
+void armgate_fault(armgate_t *g, const char *why);
 
 /* log.c: decision log (D-26). Resource manager thread only. */
 int armgate_log_open(void);

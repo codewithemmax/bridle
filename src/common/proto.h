@@ -20,7 +20,9 @@
 #define VERB_RESUME "RESUME"
 #define VERB_ESTOP "ESTOP"
 
-/* Gate to motor setpoint, sent every tick. */
+/* Gate to motor, sent every tick with devctl(DCMD_MOTOR_XCHG) on an fd opened
+ * O_RDWR on /dev/motor (D-32). DCMD_MOTOR_QUERY reads the position without
+ * sending a setpoint. The command numbers live in armsim's QNX-side header. */
 typedef struct {
     uint32_t tick;
     float sp[4];
@@ -39,5 +41,19 @@ typedef struct {
 } motor_reply_t;
 
 #define MOTOR_FLAG_BRAKE 0x1u
+
+/* One buffer carries the setpoint in and the reply out. */
+typedef union {
+    motor_setpoint_t sp;
+    motor_reply_t rep;
+} motor_msg_t;
+
+#define MOTOR_DCMD_XCHG 1   /* with _DCMD_MISC and __DIOTF in QNX code */
+#define MOTOR_DCMD_QUERY 2
+#define MOTOR_SP_EPS_DEG (0.01f) /* brake release: setpoint must equal the held position (D-29) */
+/* Brake when the last setpoint is older than 25 ms, checked every 5 ms, so the
+ * motor brakes within 30 ms of the last setpoint (context/2 section 7). */
+#define MOTOR_BRAKE_MS 25u
+#define MOTOR_CHECK_US 5000
 
 #endif /* BRIDLE_PROTO_H */

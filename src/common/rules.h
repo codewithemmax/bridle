@@ -1,0 +1,39 @@
+/* rules.h: stable rule IDs and the short reasons sent as msg= in REJ lines.
+ * Scene sentences for people live in web/src/gateSentences.ts, not here. */
+#ifndef BRIDLE_RULES_H
+#define BRIDLE_RULES_H
+
+#define R_FMT_01 "R-FMT-01"
+#define R_FMT_02 "R-FMT-02"
+#define R_AUTH_01 "R-AUTH-01"
+#define R_SEQ_01 "R-SEQ-01"
+#define R_RATE_01 "R-RATE-01"
+#define R_WDG_01 "R-WDG-01"
+#define R_WDG_02 "R-WDG-02"
+#define R_JL_00 "R-JL-00"
+#define R_JL_01 "R-JL-01"
+#define R_JL_02 "R-JL-02"
+#define R_JL_03 "R-JL-03"
+#define R_VEL_01 "R-VEL-01"
+#define R_ZONE_01 "R-ZONE-01"
+#define R_ZONE_02 "R-ZONE-02"
+#define R_ZONE_03 "R-ZONE-03"
+#define R_GRIP_01 "R-GRIP-01"
+#define R_DL_01 "R-DL-01"
+
+#define MSG_FMT_01 "command not understood"
+#define MSG_FMT_02 "value is not a real number in range"
+#define MSG_AUTH_01 "only the operator can do that"
+#define MSG_SEQ_01 "stale or repeated command"
+#define MSG_RATE_01 "commands are coming too fast"
+#define MSG_WDG_02 "arm is holding; operator must resume"
+#define MSG_ZONE_01 "path enters the space around the user's head"
+#define MSG_ZONE_02 "too fast near the user"
+#define MSG_ZONE_03 "path would hit the table"
+#define MSG_GRIP_HIGH "grip too strong for a cup"
+#define MSG_GRIP_LOW "grip force below zero"
+/* R-JL-0n and R-VEL-01 build their msg from these parts. */
+#define MSG_JL_BELOW "below its limit"
+#define MSG_JL_ABOVE "above its limit"
+
+#endif /* BRIDLE_RULES_H */

@@ -46,7 +46,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
   - Image users: root, qnxuser 1000, user1 to user6 1001 to 1006 (for T-2.3 numeric IDs).
 
 ### Epic 1: Gate core (validate.c, armgate, armsim)
-- [ ] T-1.1 limits.h, rules.h, proto.h
+- [x] T-1.1 limits.h, rules.h, proto.h
 - [ ] T-1.2 tests/harness/vcheck.c, pytest scaffold, attacks.yaml skeleton
 - [ ] T-1.3 R-FMT-01, R-FMT-02
 - [ ] T-1.4 R-JL-0n, R-VEL-01, R-GRIP-01
@@ -230,3 +230,4 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | T-0.9 | Claude Code | docs/design.docx, docs/design.md (+ design/media/), docs/design/bridle-ui-design.html, boards | pandoc 3.1.3 docx to gfm, 553 lines, image links fixed; G10 hits only disclaimers; archive banner added; G11 clean |
 | 2026-11-30 | T-0.10 | Claude Code | LICENSE | Official text from apache.org/licenses/LICENSE-2.0.txt, 202 lines, sha256 cfc7749b...; README points to it; G11 clean |
 | 2026-11-30 | T-0.11 (partial) | Claude Code | context/6-progress-tracker.md | QNX day checks run in VM over ssh; results under T-0.11; API and Web Speech pending |
+| 2026-11-30 | T-1.1 | Claude Code | src/common/limits.h, rules.h, proto.h, validate.h | Header TU builds with gcc -Wall -Wextra -Werror -pedantic and qcc -Werror; motor_reply_t 40 bytes |

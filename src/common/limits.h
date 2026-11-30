@@ -1,0 +1,58 @@
+/* limits.h: every safety limit and scene constant the gate uses.
+ * Compile-time only. Nothing may change these at runtime (CLAUDE.md Rule 3). */
+#ifndef BRIDLE_LIMITS_H
+#define BRIDLE_LIMITS_H
+
+/* Joints: J0 base yaw, J1 shoulder, J2 elbow, J3 wrist pitch (degrees). */
+#define LIM_NJOINTS 4
+#define LIM_J0_MIN (-150.0f)
+#define LIM_J0_MAX (150.0f)
+#define LIM_J1_MIN (0.0f)
+#define LIM_J1_MAX (110.0f)
+#define LIM_J2_MIN (-120.0f)
+#define LIM_J2_MAX (0.0f)
+#define LIM_J3_MIN (-90.0f)
+#define LIM_J3_MAX (90.0f)
+
+/* Speed (degrees per second). */
+#define LIM_VEL_MAX_DPS (45.0f)
+#define LIM_VEL_NEAR_DPS (15.0f)
+
+/* Grip force (newtons). */
+#define LIM_GRIP_MIN_N (0.0f)
+#define LIM_GRIP_MAX_N (15.0f)
+
+/* Command rate: token bucket (D-19). */
+#define LIM_RATE_CAPACITY (5.0f)
+#define LIM_RATE_PER_S (5.0f)
+
+/* Watchdog. */
+#define LIM_HB_TIMEOUT_MS 300u
+
+/* R-FMT-02 coarse ranges (D-18). */
+#define LIM_FMT_ANGLE_ABS (1000.0f)
+#define LIM_FMT_T_MIN_MS 1u
+#define LIM_FMT_T_MAX_MS 60000u
+#define LIM_FMT_FORCE_ABS (1000.0f)
+
+/* Comparison tolerance: a value exactly at a limit passes. */
+#define LIM_EPS_DEG (1e-3f)
+#define LIM_EPS_M (1e-6f)
+
+/* Scene geometry in metres (D-16). Origin at the arm base on the table top,
+ * x toward her, y to her left, z up. */
+#define GEO_SHOULDER_Z (0.30f)
+#define GEO_L1 (0.30f)
+#define GEO_L2 (0.25f)
+#define GEO_L3 (0.10f)
+#define GEO_HEAD_X (0.70f)
+#define GEO_HEAD_Y (0.00f)
+#define GEO_HEAD_Z (0.45f)
+#define GEO_HEAD_R (0.20f)
+#define GEO_NEAR_R (0.45f)
+#define GEO_TABLE_Z (0.02f)
+
+/* Sampled path check: k/16 for k = 1..16 (k = 16 is the target). */
+#define GEO_PATH_SAMPLES 16
+
+#endif /* BRIDLE_LIMITS_H */

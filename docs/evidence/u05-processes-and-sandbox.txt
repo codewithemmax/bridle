@@ -1,0 +1,42 @@
+# Bridle QNX process and sandbox evidence
+# Example run, 2026-11-30T23:48Z, QNX 8.0 in QEMU on a laptop (relative behaviour only).
+# Captured by: ssh root@vm 'uname -a; pidin ...; ls -l ...' and scripts/sandbox.sh
+
+$ uname -a
+QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+
+$ pidin -F "%a %b %N %p %U %W"   (Bridle processes)
+     pid tid name                 prio        uid       euid
+18051095   1 paneld                15r       2004       2004
+18714648   1 aiproxy               10r       2003       2003
+19533846   1 armsim                70r       2002       2002
+19533846   2 armsim                72f       2002       2002
+20193301   1 armgate               15r       2001       2001
+20193301   2 armgate               70f       2001       2001
+
+$ grep -E "^(gate|motor|planner|operator|monitor):" /etc/passwd
+gate:x:2001:2001:Bridle gate:/data/bridle:/bin/false
+motor:x:2002:2002:Bridle motor:/data/bridle:/bin/false
+planner:x:2003:2003:Bridle planner:/data/bridle:/bin/false
+operator:x:2004:2004:Bridle operator:/data/bridle:/bin/false
+monitor:x:2005:2005:Bridle monitor:/data/bridle:/bin/false
+
+$ ls -l /dev/arm /dev/motor /dev/motor/state
+total 0
+nrw-------  1 operator operator 0 2026-11-30 23:47 admin
+nrw-rw----  1 gate     planner  0 2026-11-30 23:47 cmd
+nr--r--r--  1 gate     gate     0 2026-11-30 23:47 state
+nrw-------  1 gate  gate  0 2026-11-30 23:48 /dev/motor
+nr--r--r--  1 motor motor 0 2026-11-30 23:48 /dev/motor/state
+
+$ scripts/sandbox.sh
+== as planner: uid=2003(planner) gid=2003(planner) groups=2003(planner)
+PASS  open /dev/motor for write refused: sh: cannot create /dev/motor: Permission denied
+PASS  write /dev/arm/admin refused: sh: cannot create /dev/arm/admin: Permission denied
+PASS  slay armgate not permitted (armgate pid 20193301 still running) 
+PASS  kill -9 armgate (pid 20193301) refused: sh: kill: 20193301: Operation not permitted
+PASS  slay armsim not permitted (armsim still running)
+PASS  control: planner can write /dev/arm/cmd and gets the gate reply (REJ seq=1 rule=R-FMT-02 field=j0 msg="value is not a real number in range")
+PASS  control: planner can read /dev/arm/state
+PASS  control: operator can write /dev/arm/admin (OK seq=0 eta=0)
+== 0 failed

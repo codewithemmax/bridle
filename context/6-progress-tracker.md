@@ -14,7 +14,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 | Field | Value |
 |---|---|
 | Today | Tue 1 Dec 2026 |
-| Phase | U-03 merged. U-04 armsim done on branch feat/u04-armsim (T-1.10), waiting for owner OK to merge. Next: U-05 (paneld T-2.2 first for M1, then aiproxy and users). |
+| Phase | U-04 (feat/u04-armsim) and U-05 (feat/u05-services, stacked on U-04) done, waiting for owner OK to merge. QNX side complete for M1. Next: U-06 host bridge and mock planner. |
 | Next milestone | M1, Thu 3 Dec 23:59: `echo MOVE ... > /dev/arm/cmd` in the QNX shell moves the browser arm |
 | Days left | 14 working days to internal submit |
 | Open blockers | None |

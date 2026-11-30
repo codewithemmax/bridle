@@ -377,11 +377,19 @@ def test_seq_shared_by_all_verbs(gate: Gate) -> None:
     assert out[4].startswith("OK ")
 
 
-def test_seq_stop_is_exempt_but_advances(gate: Gate) -> None:
-    out = gate.run(["@state " + st(seq=5), "STOP seq=1", "STOP seq=9", "HB seq=8", "@last"])
+def test_seq_stop_is_exempt_and_does_not_advance(gate: Gate) -> None:
+    out = gate.run(["@state " + st(seq=5), "STOP seq=1", "STOP seq=9", "HB seq=6"])
     assert out[1].startswith("OK ")
     assert out[2].startswith("OK ")
-    assert verdict(out[3]) == ("REJ", "R-SEQ-01") and field(out[3], "last") == "9"
+    assert out[3].startswith("OK ")  # STOP seq=9 did not move the counter
+
+
+def test_seq_stop_cannot_lock_out_the_planner(gate: Gate) -> None:
+    # review finding: one STOP with the largest seq used to refuse everything after it
+    out = gate.run(["@state " + st(seq=10), "STOP seq=4294967295", "HB seq=11",
+                    f"MOVE seq=12 j={HOME} t=2000"])
+    assert out[1].startswith("OK ")
+    assert out[2].startswith("OK ") and out[3].startswith("OK ")
 
 
 def test_seq_beats_rate(gate: Gate) -> None:
@@ -553,3 +561,65 @@ def test_panel_cases_match_d10() -> None:
     panel = [c["id"] for c in load_attacks() if c.get("panel")]
     assert panel == ["J01", "J02", "J03", "J04", "J05", "J06", "J07", "J08",
                      "R01", "R02", "F01", "F02"]
+
+
+# ---------------------------------------------------------------- review regressions
+
+@pytest.mark.parametrize("line", [
+    "HB seq=0x20",                              # hex integer
+    "MOVE seq=1 j=0x0,30,-60,0 t=2000",         # hex in a joint
+    "MOVE seq=1 j=0x1p4,30,-60,0 t=2000",       # hex float
+    "MOVE seq=1 j=-90,30,-60,0 t=+2000",        # leading plus
+    "MOVE seq=1 j=+1,30,-60,0 t=2000",
+    "MOVE seq=1 j=-90,30,-60,0 t=2e",           # incomplete exponent
+    "MOVE seq=1 j=.5,30,-60,0 t=2000",          # no leading digit
+    "MOVE seq=1 j=5.,30,-60,0 t=2000",          # no digits after the point
+    "MOVE seq=1 j=NaN,30,-60,0 t=2000",         # only lower-case nan and inf
+    "MOVE seq=1 j=Infinity,30,-60,0 t=2000",
+])
+def test_number_grammar_is_strict_decimal(gate: Gate, line: str) -> None:
+    assert rule_of(gate, line) == "R-FMT-01"
+
+
+@pytest.mark.parametrize("line", [
+    "MOVE seq=1 j=-90.0,30,-60,0 t=2000",
+    "MOVE seq=1 j=-9e1,3e1,-6e1,0 t=2e3",       # decimal exponents are allowed
+    "MOVE seq=1 j=-90,30.25,-60,-0 t=2000",
+])
+def test_number_grammar_allows_plain_decimals(gate: Gate, line: str) -> None:
+    assert rule_of(gate, line) not in ("R-FMT-01", "R-FMT-02")
+
+
+def test_exponent_still_reaches_fmt02(gate: Gate) -> None:
+    reply = gate.one("MOVE seq=1 j=-1e9,30,-60,0 t=2000", state=ARMED)  # design.md example
+    assert verdict(reply) == ("REJ", "R-FMT-02")
+
+
+@pytest.mark.parametrize("line", [
+    "RESUME a b c d e f g h i",                 # more tokens than a command may have
+    "RESUME " + "x" * 70,                       # one very long token
+    "DISABLE_" + "Z" * 70,                      # very long admin verb
+    "LIMITS 1",
+])
+def test_admin_verbs_always_reach_auth_on_cmd(gate: Gate, line: str) -> None:
+    reply = gate.one(line, state=ARMED)
+    assert verdict(reply) == ("REJ", "R-AUTH-01"), reply
+    assert field(reply, "verb") is not None
+
+
+@pytest.mark.parametrize("line", ["LIMITS 1", "DISABLE ZONE", "ESTOP-OFF now"])
+def test_admin_other_verbs_reach_auth_on_admin(gate: Gate, line: str) -> None:
+    assert rule_of(gate, line, path="admin") == "R-AUTH-01"
+
+
+def test_crlf_is_accepted_bare_cr_is_not(gate: Gate) -> None:
+    out = gate.run(["@state " + ARMED, "@hex " + b"HB seq=1\r\n".hex(),
+                    "@hex " + b"HB seq=2\r".hex()])
+    assert out[1].startswith("OK "), out[1]
+    assert verdict(out[2]) == ("REJ", "R-FMT-01")
+
+
+@pytest.mark.parametrize("arg", ["4", "48420020", "zz"])
+def test_harness_hex_rejects_bad_input(gate: Gate, arg: str) -> None:
+    out = gate.run([f"@hex {arg}"])
+    assert out[0].startswith("ERR "), out[0]

@@ -117,10 +117,16 @@ static void do_hex(const char *hex)
 {
     char raw[BUF_MAX];
     size_t n = 0;
-    while (hex[0] != '\0' && hex[1] != '\0' && n + 1 < sizeof(raw)) {
+    if (strlen(hex) % 2u != 0u || strlen(hex) / 2u >= sizeof(raw)) {
+        printf("ERR hex length\n");
+        return;
+    }
+    while (hex[0] != '\0') {
         unsigned int b = 0;
-        if (sscanf(hex, "%2x", &b) != 1) {
-            break;
+        if (sscanf(hex, "%2x", &b) != 1 || b == 0u) {
+            /* gate_check takes a C string: a NUL would silently cut the line */
+            printf("ERR hex byte\n");
+            return;
         }
         raw[n++] = (char)b;
         hex += 2;

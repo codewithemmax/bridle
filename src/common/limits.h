@@ -38,6 +38,8 @@
 /* Comparison tolerance: a value exactly at a limit passes. */
 #define LIM_EPS_DEG (1e-3f)
 #define LIM_EPS_M (1e-6f)
+#define LIM_EPS_DPS (1e-3f) /* speed, degrees per second */
+#define LIM_EPS_N (1e-3f)   /* grip force, newtons */
 
 /* Scene geometry in metres (D-16). Origin at the arm base on the table top,
  * x toward her, y to her left, z up. */

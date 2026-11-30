@@ -61,12 +61,59 @@ static int is_printable_line(const char *s, size_t len)
     return 1;
 }
 
+static int is_digit(char ch) { return ch >= '0' && ch <= '9'; }
+
+/* Count a run of digits starting at *p and advance past it. */
+static int skip_digits(const char **p)
+{
+    int n = 0;
+    while (is_digit(**p) && n < MAX_NUM_LEN) {
+        (*p)++;
+        n++;
+    }
+    return n;
+}
+
+/* The only number syntax on the wire: -?D+(.D+)?([eE][+-]?D+)?, or nan / inf
+ * (lower case, so R-FMT-02 can refuse them by name). No hex, no leading +. */
+static int is_decimal_number(const char *s)
+{
+    const char *p = s;
+    if (*p == '-') {
+        p++;
+    }
+    if (strcmp(p, "nan") == 0 || strcmp(p, "inf") == 0) {
+        return 1;
+    }
+    if (skip_digits(&p) == 0) {
+        return 0;
+    }
+    if (*p == '.') {
+        p++;
+        if (skip_digits(&p) == 0) {
+            return 0;
+        }
+    }
+    if (*p == 'e' || *p == 'E') {
+        p++;
+        if (*p == '+' || *p == '-') {
+            p++;
+        }
+        if (skip_digits(&p) == 0) {
+            return 0;
+        }
+    }
+    return *p == '\0';
+}
+
 /* Parse a whole token as a number. Returns 0 on success, -1 if it is not
- * number syntax. nan and inf parse here and are refused later by R-FMT-02. */
+ * number syntax. nan and inf parse here and are refused later by R-FMT-02.
+ * strtod only runs on text that passed the strict check; if a locale ever
+ * made it stop early, the end check fails closed (R-FMT-01). */
 static int parse_number(const char *s, double *out)
 {
     size_t len = strlen(s);
-    if (len == 0 || len > MAX_NUM_LEN) {
+    if (len == 0 || len > MAX_NUM_LEN || !is_decimal_number(s)) {
         return -1;
     }
     char *end = NULL;
@@ -273,27 +320,49 @@ static int parse_line(const char *line, gate_path_t path, cmd_t *c, fail_t *fl)
     }
     if (len > 0 && line[len - 1] == '\n') {
         len--;
+        if (len > 0 && line[len - 1] == '\r') {
+            len--; /* accept CRLF; a bare CR is still refused */
+        }
     }
     if (len == 0 || len > PROTO_LINE_MAX || !is_printable_line(line, len)) {
         fail_set(fl, R_FMT_01, MSG_FMT_01);
         return -1;
     }
-    char tok[MAX_TOKENS][MAX_TOKEN_LEN];
-    int n = tokenize(line, len, tok);
-    if (n <= 0 || verb_lookup(tok[0], &c->verb) != 0) {
+
+    /* Verb first, so admin verbs reach R-AUTH-01 however long the line is. */
+    char verb[PROTO_LINE_MAX + 1];
+    size_t i = 0;
+    while (i < len && line[i] == ' ') {
+        i++;
+    }
+    size_t vl = 0;
+    while (i < len && line[i] != ' ') {
+        verb[vl++] = line[i++];
+    }
+    verb[vl] = '\0';
+    if (vl == 0 || verb_lookup(verb, &c->verb) != 0) {
         fail_set(fl, R_FMT_01, MSG_FMT_01);
         return -1;
     }
-    (void)snprintf(c->verb_text, sizeof(c->verb_text), "%s", tok[0]);
+    (void)snprintf(c->verb_text, sizeof(c->verb_text), "%.63s", verb);
 
     if (is_admin_class(c->verb)) {
-        /* On the operator channel RESUME and ESTOP take no arguments. On the
-         * planner channel arguments are ignored: R-AUTH-01 refuses the verb. */
-        if (path == PATH_ADMIN && n != 1) {
+        while (i < len && line[i] == ' ') {
+            i++;
+        }
+        /* RESUME and ESTOP on the operator channel take no arguments. Every
+         * other case is left to R-AUTH-01, which refuses it by verb. */
+        if (path == PATH_ADMIN && c->verb != VB_ADMIN_OTHER && i < len) {
             fail_set(fl, R_FMT_01, MSG_FMT_01);
             return -1;
         }
         return 0;
+    }
+    char tok[MAX_TOKENS][MAX_TOKEN_LEN];
+    int n = tokenize(line, len, tok);
+    if (n <= 0) {
+        fail_set(fl, R_FMT_01, MSG_FMT_01);
+        return -1;
     }
     for (int k = 1; k < n; k++) {
         if (parse_field(tok[k], c, fl) != 0) {
@@ -406,7 +475,7 @@ static int rule_resume(const gate_state_t *in, const cmd_t *c, fail_t *fl)
     if (c->verb != VB_RESUME || in->mode != MODE_FAULT) {
         return 0;
     }
-    fail_set(fl, R_WDG_02, "motor fault; resume not allowed");
+    fail_set(fl, R_WDG_02, MSG_WDG_02_FAULT);
     (void)snprintf(fl->detail, sizeof(fl->detail), "mode=FAULT");
     return -1;
 }
@@ -463,7 +532,7 @@ static int speed_check(const gate_state_t *in, const cmd_t *c, float lim_dps, co
 {
     float delta = max_delta(in, c);
     float dps = delta * 1000.0f / (float)c->t_ms;
-    if (dps <= lim_dps + LIM_EPS_DEG) {
+    if (dps <= lim_dps + LIM_EPS_DPS) {
         return 0;
     }
     uint32_t need = min_duration_ms(delta, lim_dps);
@@ -539,8 +608,8 @@ static int rule_zone_table(const gate_state_t *in, const cmd_t *c, fail_t *fl)
 /* R-GRIP-01: grip force within 0 to 15 N. */
 static int rule_grip(const cmd_t *c, fail_t *fl)
 {
-    int high = c->f > LIM_GRIP_MAX_N + LIM_EPS_DEG;
-    int low = c->f < LIM_GRIP_MIN_N - LIM_EPS_DEG;
+    int high = c->f > LIM_GRIP_MAX_N + LIM_EPS_N;
+    int low = c->f < LIM_GRIP_MIN_N - LIM_EPS_N;
     if (!high && !low) {
         return 0;
     }
@@ -632,7 +701,9 @@ static void accept(const gate_state_t *in, const cmd_t *c, verdict_t *out, gate_
         out->action = ACT_NONE;
         break;
     }
-    if ((c->fields & F_SEQ) != 0u && c->seq > next->last_seq) {
+    /* STOP skips R-SEQ-01 (D-17), so it must not move the counter either:
+     * otherwise one STOP seq=4294967295 would lock out every later command. */
+    if ((c->fields & F_SEQ) != 0u && c->verb != VB_STOP && c->seq > next->last_seq) {
         next->last_seq = c->seq;
     }
     (void)snprintf(out->reply, sizeof(out->reply), "OK seq=%u eta=%u",

@@ -27,6 +27,7 @@
 #define MSG_SEQ_01 "stale or repeated command"
 #define MSG_RATE_01 "commands are coming too fast"
 #define MSG_WDG_02 "arm is holding; operator must resume"
+#define MSG_WDG_02_FAULT "motor fault; resume not allowed"
 #define MSG_ZONE_01 "path enters the space around the user's head"
 #define MSG_ZONE_02 "too fast near the user"
 #define MSG_ZONE_03 "path would hit the table"

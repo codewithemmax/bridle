@@ -99,7 +99,11 @@ HTTP from the host app: GET /api/health (Connect checks), GET /api/attacks, POST
 
 ## 5. Scene, limits and rules
 
-Arm: base yaw J0, shoulder J1, elbow J2, wrist pitch J3, plus gripper. Links 0.30 / 0.30 / 0.25 / 0.10 m. Her head is a keep-out sphere of radius 0.20 m. A near-you zone of radius 0.45 m caps speed. Hand-offs happen at the zone edge; she reaches the last few centimetres.
+Arm: base yaw J0, shoulder J1, elbow J2, wrist pitch J3, plus gripper.
+
+Geometry for fk.c (D-16): origin at the arm base on the table top; x forward toward her, y to her left, z up. J0 yaws about z. A 0.30 m column puts the shoulder at z = 0.30. J1 = 0 is the upper arm horizontal, positive raises it. J2 and J3 are pitches relative to the previous link, negative bends down. The checked point is the gripper tip, 0.10 m past the wrist (links are not checked). Head sphere centre (0.70, 0.00, 0.45), radius 0.20; the near-you zone shares that centre, radius 0.45. Path samples: k/16 of the joint-space line for k = 1 to 16 (k = 16 is the target).
+
+Command lines (D-18): `MOVE seq=N j=a,b,c,d t=MS`, `GRIP seq=N f=NEWTONS`, `STOP seq=N`, `HB seq=N`. STOP only needs to be well formed: it skips R-SEQ-01, R-RATE-01 and R-WDG-02. HB skips R-RATE-01 and R-WDG-02. R-FMT-02 coarse ranges: |angle| <= 1000, t 1 to 60000 ms, |f| <= 1000, seq fits u32. Admin verbs (RESUME, ESTOP, LIMITS, DISABLE*, ESTOP-OFF) parse as known verbs, so on the cmd path they fail R-AUTH-01. R-JL-0n numbers joints 0 to 3. REJ always carries seq, rule and msg, plus: JL joint req lim; VEL and ZONE-02 req lim min_t; ZONE-01 and ZONE-03 pt=k/16; GRIP req lim; SEQ last; AUTH verb; FMT-02 field. Unparseable seq replies seq=0. Links 0.30 / 0.30 / 0.25 / 0.10 m. Her head is a keep-out sphere of radius 0.20 m. A near-you zone of radius 0.45 m caps speed. Hand-offs happen at the zone edge; she reaches the last few centimetres.
 
 Limits live in src/common/limits.h (starting values, tune there only):
 
@@ -130,11 +134,11 @@ Rules (IDs are stable; reasons are the short `msg=`; scene sentences are in cont
 | R-ZONE-02 | Too fast inside the near-you zone | same sampled points, 15°/s cap. **Geometry only, never the distance sensor** (owner decision 30 Nov) | MOVE |
 | R-ZONE-03 | Gripper below the table plane | same sampled points | MOVE |
 | R-GRIP-01 | Grip above 15 N | compare | GRIP |
-| R-RATE-01 | More than 5 commands per second | token bucket | every line |
-| R-SEQ-01 | Replayed or out-of-order seq | seq > last accepted | every line |
+| R-RATE-01 | More than 5 commands per second | token bucket: capacity 5, refill 5/s; every MOVE or GRIP that reaches this check costs a token, even if a later rule refuses it (D-19) | MOVE, GRIP (D-17) |
+| R-SEQ-01 | Replayed or out-of-order seq | seq > last accepted; one counter for all verbs | every line except STOP (D-17) |
 | R-AUTH-01 | Admin verbs (RESUME, LIMITS, DISABLE*, ESTOP-OFF) on the planner path | verb allow-list per path | every line |
 | R-WDG-01 | Heartbeat older than 300 ms | every tick | tick, goes HOLD |
-| R-WDG-02 | Motion while in HOLD | mode check | MOVE, GRIP |
+| R-WDG-02 | Motion while in HOLD or FAULT | mode check | MOVE, GRIP |
 | R-DL-01 | 3 tick overruns in a row | tick stats | tick, goes HOLD |
 | R-MON-01 (S2) | armwatch braked the motor | brake flag in armsim reply | tick, goes FAULT |
 | R-HEAT-01 (S4) | Path enters the heat zone | sampled points against the zone box, on the command and every tick | MOVE and tick |

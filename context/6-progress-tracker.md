@@ -209,6 +209,11 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | D-13 | Commit docs/design.docx and docs/design.md; canvas HTML moves to docs/design/bridle-ui-design.html; *:Zone.Identifier files deleted and ignored; empty ui/ removed. | Owner (Q3) |
 | 2026-11-30 | D-14 | Licence is Apache-2.0 (closes OQ-1). | Owner (Q4) |
 | 2026-11-30 | D-15 | Day checks: agent runs VM checks over ssh and times one Claude API call with the owner's .env key; owner checks Web Speech in Chrome/Edge. | Owner (Q5) |
+| 2026-11-30 | D-16 | FK geometry: base origin on table, x toward her, z up; shoulder z=0.30; J1=0 horizontal; J2, J3 relative, negative down; tip checked; head centre (0.70, 0, 0.45), r 0.20; near-you zone same centre, r 0.45 (context/2 section 5). | Owner (U-02 Q1) |
+| 2026-11-30 | D-17 | R-RATE-01 counts MOVE and GRIP only. HB passes R-SEQ-01. STOP needs only a well-formed line (skips SEQ, RATE, WDG-02). One seq counter for all verbs. | Owner (U-02 Q2) |
+| 2026-11-30 | D-18 | Line formats MOVE/GRIP/STOP/HB, R-FMT-02 coarse ranges, admin verbs fail R-AUTH-01 not R-FMT-01, REJ key fields as in context/2 section 5. | Owner (U-02 Q3) |
+| 2026-11-30 | D-19 | Rate bucket capacity 5, refill 5/s, refused MOVE/GRIP lines that reach the check still cost a token. | Owner (U-02 Q4) |
+| 2026-11-30 | D-20 | QNX sources define _POSIX_C_SOURCE 200809L before includes (context/4 section 4 rule 1). | Owner (U-02 Q5) |
 
 ## 8. Change log (append one row per completed task)
 

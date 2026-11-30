@@ -85,7 +85,7 @@ Running as separate users: start each process with `on -u <uid>:<gid>` (numeric 
 
 A safety-minded subset. Do not claim MISRA compliance; say "follows a MISRA-inspired subset".
 
-1. C11. `-Wall -Wextra -Werror` on gcc and qcc. No warnings suppressed without a comment.
+1. C11. `-Wall -Wextra -Werror` on gcc and qcc. No warnings suppressed without a comment. QNX sources that use POSIX calls start with `#define _POSIX_C_SOURCE 200809L` before any include (with -std=c11 the QNX headers hide getuid, close and friends; D-20). validate.c and fk.c need no POSIX.
 2. **validate.c is pure.** No globals, no static mutable state, no malloc, no I/O, no clock, no QNX headers. Time comes in as an argument. It must build with gcc on Linux.
 3. Shape of the core API (adjust names, keep the shape):
    ```c

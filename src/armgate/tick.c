@@ -85,6 +85,8 @@ static void tick_once(armgate_t *g, uint64_t release_ns, uint64_t start_ns, floa
     }
     uint64_t now_ms = start_ns / 1000000u;
     g->tick++;
+    uint32_t tick = g->tick;
+    armgate_trace_tick_start(tick);
     step_motion(g, now_ms, dt_s);
     armgate_tick_checks(g, now_ms);
     g->st.grip = g->grip_target;
@@ -117,6 +119,7 @@ static void tick_once(armgate_t *g, uint64_t release_ns, uint64_t start_ns, floa
         g->overrun_run = 0;
     }
     (void)pthread_mutex_unlock(&g->lock);
+    armgate_trace_tick_end(tick, (uint32_t)((now_ns() - start_ns) / 1000u));
 }
 
 static void *tick_main(void *arg)

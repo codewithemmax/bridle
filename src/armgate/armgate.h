@@ -65,6 +65,15 @@ void armgate_log_decision(uint64_t now_ms, gate_path_t path, int ok, const char 
                           const char *line, const char *reply);
 uint32_t armgate_log_failures(void);
 
+/* trace.c: kernel trace user events (context/4 C rule 13). */
+#define ARMGATE_EV_TICK_START 100
+#define ARMGATE_EV_TICK_END 101
+#define ARMGATE_EV_DECISION 102
+void armgate_trace_tick_start(uint32_t tick);
+void armgate_trace_tick_end(uint32_t tick, uint32_t work_us);
+void armgate_trace_decision(uint32_t seq, int ok);
+uint32_t armgate_trace_failures(void);
+
 /* resmgr.c */
 int armgate_resmgr_run(armgate_t *g);
 

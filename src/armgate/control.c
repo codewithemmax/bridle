@@ -99,6 +99,7 @@ void armgate_command(armgate_t *g, gate_path_t path, const char *line, char *rep
     (void)snprintf(reply, reply_size, "%s", v.reply);
     /* File I/O after the lock is released, so the tick never waits on it. */
     armgate_log_decision(now, path, v.ok, v.rule, line, v.reply);
+    armgate_trace_decision((uint32_t)reply_seq(v.reply), v.ok);
 }
 
 /* R-WDG-01: an armed arm with no heartbeat for 300 ms holds and stops. */

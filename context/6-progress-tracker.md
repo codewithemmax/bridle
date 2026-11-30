@@ -14,7 +14,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 | Field | Value |
 |---|---|
 | Today | Mon 30 Nov 2026 |
-| Phase | Phase 0 finished (environment proven). Repo setup next. |
+| Phase | U-01 repo setup: T-0.8 to T-0.10 done; T-0.11 waits on the API key and Web Speech check. U-02 next. |
 | Next milestone | M1, Thu 3 Dec 23:59: `echo MOVE ... > /dev/arm/cmd` in the QNX shell moves the browser arm |
 | Days left | 14 working days to internal submit |
 | Open blockers | None |
@@ -33,7 +33,17 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 - [x] T-0.8 Repo layout per context/4 section 1; scripts run.sh, build.sh, deploy.sh, test.sh; .gitignore; .env.example
 - [x] T-0.9 docs/: design.docx to design.md (pandoc), design-handoff.md, canvas HTML and board PNGs in docs/design/
 - [x] T-0.10 LICENSE Apache-2.0 (OQ-1 answered, D-14)
-- [ ] T-0.11 Day checks: instrumented procnto and tracelogger as root; procnto -P value; `on -u` and `on -T` syntax; non-root user can open TCP sockets; PLMS present in this SDP; Claude API tool calling works and reply time from Lagos; Web Speech API in Chrome/Edge
+- [~] T-0.11 Day checks: instrumented procnto and tracelogger as root; procnto -P value; `on -u` and `on -T` syntax; non-root user can open TCP sockets; PLMS present in this SDP; Claude API tool calling works and reply time from Lagos; Web Speech API in Chrome/Edge (QNX checks done 30 Nov; waiting on owner: Claude API timing needs .env key, Web Speech check in Chrome/Edge)
+  Results 30 Nov (VM booted with scripts/run.sh, checks over ssh as root):
+  - [x] Instrumented kernel: procnto-smp-instr runs with `-mr -d 0777 -u 0777`. tracelogger in /system/bin; `tracelogger -n 2` as root wrote 53 KB .kev; host traceprinter parsed it (3151 lines, 2 CPUs).
+  - [x] procnto -P: not set on this image, and the binary has no usage text. Measured instead: `on -u 1001:1001 -p 70f sleep 3` shows prio 70f in pidin. Open for T-1.8: whether armgate can raise its own priority to 70 after dropping root.
+  - [x] `on -u u[:g[,sg]]` runs as numeric uid/gid. `on -T type` sets a security policy type (needs secpol, `-S path`), not a thread or priority option. Image has libsecpol.so.1 only.
+  - [x] Non-root TCP: probe as uid 1001 did socket, bind, listen on 7009 OK (needs -lsocket).
+  - [x] PLMS: not in the VM image. Present in the SDP at target/qnx/x86_64/usr/sbin/plms (plmsctrl, libplms.so, include/fsp/plms.h), so S3 can scp it in instead of writing supervisor/.
+  - [x] Finding: with `-std=c11`, QNX headers hide POSIX calls (getuid, close). Sources need `#define _POSIX_C_SOURCE 200809L` (or _QNX_SOURCE) before includes. Proposed addition to context/4 section 4, owner to approve.
+  - [ ] Claude API tool calling and reply time from Lagos (needs BRIDLE_LLM_KEY in .env)
+  - [ ] Web Speech API in Chrome/Edge (owner)
+  - Image users: root, qnxuser 1000, user1 to user6 1001 to 1006 (for T-2.3 numeric IDs).
 
 ### Epic 1: Gate core (validate.c, armgate, armsim)
 - [ ] T-1.1 limits.h, rules.h, proto.h
@@ -214,3 +224,4 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | T-0.8 | Claude Code | .gitignore, .env.example, README.md, scripts/{env,run,build,deploy,test}.sh; removed empty ui/, src/{gate,sim,proxy} | build.sh and test.sh exit 0 with skips; qcc probe built QNX ELF with -Werror -lsocket; run.sh booted VM, ssh uname OK; G11 clean |
 | 2026-11-30 | T-0.9 | Claude Code | docs/design.docx, docs/design.md (+ design/media/), docs/design/bridle-ui-design.html, boards | pandoc 3.1.3 docx to gfm, 553 lines, image links fixed; G10 hits only disclaimers; archive banner added; G11 clean |
 | 2026-11-30 | T-0.10 | Claude Code | LICENSE | Official text from apache.org/licenses/LICENSE-2.0.txt, 202 lines, sha256 cfc7749b...; README points to it; G11 clean |
+| 2026-11-30 | T-0.11 (partial) | Claude Code | context/6-progress-tracker.md | QNX day checks run in VM over ssh; results under T-0.11; API and Web Speech pending |

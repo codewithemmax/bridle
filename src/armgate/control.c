@@ -89,8 +89,12 @@ void armgate_command(armgate_t *g, gate_path_t path, const char *line, char *rep
     g->st = next;
     if (v.ok) {
         apply_verdict(g, &v, now);
-        g->n_ok++;
-        (void)snprintf(g->last, sizeof(g->last), "OK:-:%lu", reply_seq(v.reply));
+        /* Heartbeats are keep-alives, not decisions: they must not hide the reason for
+         * the last hold or refusal in last=, nor inflate ok= (10 per second). */
+        if (v.action != ACT_HB) {
+            g->n_ok++;
+            (void)snprintf(g->last, sizeof(g->last), "OK:-:%lu", reply_seq(v.reply));
+        }
     } else {
         g->n_rej++;
         (void)snprintf(g->last, sizeof(g->last), "REJ:%s:%lu", v.rule, reply_seq(v.reply));

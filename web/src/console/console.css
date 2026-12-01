@@ -21,3 +21,13 @@
 .scene-sentence { font-size: 2rem; line-height: 2.5rem; font-weight: 700; }
 .scene-detail { margin-top: 8px; font-size: 1.125rem; color: var(--ink-2); }
 .scene-detail .mono { color: var(--refused); }
+
+/* The rein (context/3 rule 2): asked 2 px dashed secondary ink, done 5 px solid rein blue. */
+.rein-asked { fill: none; stroke: var(--ink-2); stroke-width: 2; stroke-dasharray: 6 5; }
+.rein-done { fill: none; stroke: var(--rein); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.rein-refused { stroke: var(--refused); stroke-width: 6; stroke-linecap: round; }
+.rein-held { stroke: var(--held); stroke-width: 5; stroke-linecap: round; }
+.rein-label { font-size: 18px; fill: var(--ink-2); font-family: var(--font); }
+.rein-label.refused { fill: var(--refused); font-weight: 700; }
+.rein-glyph .rein-asked { stroke-width: 2; }
+.rein-glyph .rein-done { stroke-width: 4; }

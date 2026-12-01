@@ -7,6 +7,7 @@ import { copyFor, RULES } from "../copy/gateSentences";
 import { icon } from "../shell/icons";
 import type { TelemetryStore } from "../store";
 import { chain, tip, toPx, type Joints } from "./geometry";
+import { growRein, reinSvg, startRein, type ReinState } from "../motif/rein";
 
 const W = 1280;
 const H = 640;
@@ -116,6 +117,9 @@ export class Scene {
   private sentence: HTMLElement;
   private detail: HTMLElement;
   readonly overlay: SVGSVGElement;
+  private reinLayer: SVGGElement;
+  private rein: ReinState | null = null;
+  private reinFor = "";
 
   constructor(store: TelemetryStore) {
     this.store = store;
@@ -139,7 +143,9 @@ export class Scene {
     this.cup.setAttribute("height", "40");
     this.cup.setAttribute("rx", "4");
     this.cup.setAttribute("class", "scene-cup");
-    this.overlay.append(this.cup);
+    this.reinLayer = document.createElementNS(ns, "g");
+    this.reinLayer.setAttribute("class", "rein");
+    this.overlay.append(this.reinLayer, this.cup);
 
     const text = document.createElement("div");
     text.className = "scene-text";
@@ -184,6 +190,21 @@ export class Scene {
     } else {
       this.cup.style.display = "none";
     }
+
+    // the rein: only measured data, never while not live (context/3 rule 3)
+    const newest = s.decisions.find((x) => x.source !== "operator" && x.asked);
+    const key = newest ? `${newest.seq}|${newest.sent}` : "";
+    if (!f) {
+      // Catch-up decisions arrive before the first state frame: they are history whose
+      // start pose this page never saw, so they only set the baseline (no data, no rein).
+      this.reinFor = key;
+    } else if (newest && key !== this.reinFor) {
+      this.reinFor = key;
+      this.rein = startRein(newest, f.j);   // the move starts where the arm was when the gate answered
+    } else if (this.rein) {
+      growRein(this.rein, f);
+    }
+    this.reinLayer.innerHTML = this.rein && !dead ? reinSvg(this.rein) : "";
 
     // Live from QNX
     const age = s.frameAgeMs();

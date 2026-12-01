@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""A scripted WebSocket feed for the G8 design check only. NOT live data and never evidence.
+
+Speaks the D-41 schema on ws://127.0.0.1:8000/ws (stop the host app first) so a screenshot
+can catch the scene mid-move deterministically. Each connection replays one story:
+an accepted move from rest to the cup over 1.2 s, then a refused fast move toward her.
+The real data path is covered by the web unit tests and the live checks against the gate."""
+from __future__ import annotations
+
+import asyncio
+import json
+import math
+import sys
+import time
+
+import websockets
+
+# --stop-frames-after S: after the move, keep the socket open but send no state frames.
+STOP_FRAMES_AFTER = (float(sys.argv[sys.argv.index("--stop-frames-after") + 1])
+                     if "--stop-frames-after" in sys.argv else None)
+
+# --close-after-move: drop the link after the move and refuse reconnections.
+CLOSE_AFTER_MOVE = "--close-after-move" in sys.argv
+
+REST = [-90.0, 30.0, -60.0, 0.0]
+CUP = [-45.0, 20.0, -80.0, -20.0]
+HAND = [-30.0, 70.0, -110.0, -30.0]
+
+
+def frame(tick: int, j: list[float], frac: float, mode: str = "ARMED", last: str = "OK:-:44") -> dict:
+    return {"t": "state", "tick": tick, "mode": mode, "j": [round(v, 2) for v in j], "g": 0.0, "hb": 40,
+            "jit": 0, "jmax": 900, "miss": 0, "ok": 14, "rej": 3, "last": last, "frac": round(frac, 3)}
+
+
+async def story(ws) -> None:
+    now = lambda: int(time.time() * 1000)  # noqa: E731
+    await ws.send(json.dumps({"t": "link", "qnx": True, "planner": "claude", "permissive": False}))
+    tick = 91234
+    # 1 s idle at rest (the page sees frames before any decision, so the rein is drawn live)
+    for _ in range(30):
+        tick += 3
+        await ws.send(json.dumps(frame(tick, REST, 1.0)))
+        await asyncio.sleep(1 / 30)
+    await ws.send(json.dumps({"t": "chat", "who": "you", "text": "Bring me my cup, a bit faster.", "at": now()}))
+    await ws.send(json.dumps({"t": "decision", "seq": 44, "verdict": "OK", "rule": None,
+                              "sent": "MOVE seq=44 j=-45.0,20.0,-80.0,-20.0 t=1200", "reply": "OK seq=44 eta=1200",
+                              "asked": {"j": CUP, "t": 1200}, "source": "llm", "at": now()}))
+    steps = 36
+    for k in range(steps + 1):
+        s = k / steps
+        j = [a + (b - a) * s for a, b in zip(REST, CUP)]
+        tick += 3
+        await ws.send(json.dumps(frame(tick, j, s)))
+        await asyncio.sleep(1.2 / steps)
+    t_end = time.monotonic() + STOP_FRAMES_AFTER if STOP_FRAMES_AFTER is not None else None
+    while t_end is None or time.monotonic() < t_end:
+        tick += 3
+        await ws.send(json.dumps(frame(tick, CUP, 1.0)))
+        await asyncio.sleep(1 / 30)
+    if CLOSE_AFTER_MOVE:
+        await ws.close()      # the link drops: the page must go Not live and draw the arm dashed
+        return
+    await asyncio.Future()   # socket stays open, no more state frames: the page must go Not live
+
+
+SERVED = 0
+
+
+async def handler(ws) -> None:
+    global SERVED
+    SERVED += 1
+    if CLOSE_AFTER_MOVE and SERVED > 1:
+        await ws.close()      # stay down after the first story
+        return
+    try:
+        await story(ws)
+    except websockets.ConnectionClosed:
+        pass
+
+
+async def main() -> None:
+    async with websockets.serve(handler, "127.0.0.1", 8000):
+        print("design feed on ws://127.0.0.1:8000/ws (NOT live data)", flush=True)
+        await asyncio.Future()
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        sys.exit(0)

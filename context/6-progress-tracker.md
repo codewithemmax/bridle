@@ -14,7 +14,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 | Field | Value |
 |---|---|
 | Today | Tue 1 Dec 2026 |
-| Phase | U-09 console complete on feat/u09-console (stacked on feat/u08-web): T-4.6, T-4.7, T-4.9, T-4.10 done; T-4.8 code done, waits for the owner's microphone check (T-0.11). Both branches wait for owner OK to merge, U-08 first. Next: U-10 Red Team, Timing, Connect. |
+| Phase | U-08 and U-09 merged to main (owner OK, 2026-12-01). T-4.8 waits only for the owner's microphone check (T-0.11). Next: U-10 Red Team, Timing, Connect. |
 | Next milestone | M1, Thu 3 Dec 23:59: `echo MOVE ... > /dev/arm/cmd` in the QNX shell moves the browser arm |
 | Days left | 14 working days to internal submit |
 | Open blockers | None |

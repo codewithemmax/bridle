@@ -247,6 +247,11 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-12-01 | D-49 | OQ-2: the proposed gate sentences in context/3 section 6 are approved as written. | Owner (recommended) |
 | 2026-12-01 | D-50 | Scene geometry is true to the gate: scale from the drawing, her head 134 px above the table = 0.45 m, so 298 px per metre; arm base on the table top at x = 997 - 0.70 x 298 = 788 px. The gate's hand-off point then lands 11 px from her drawn hand. The arm is drawn smaller and nearer to her than the board's illustrative arm (a known difference for G8). | Owner (recommended) |
 | 2026-12-01 | D-51 | Fonts Atkinson Hyperlegible Next and Mono (OFL) are served from web/public/fonts, so the console works offline; G8 screenshots use the Chrome already installed on Windows in headless mode; Playwright's browser download was declined by the owner (1 Dec). | Agent, cheap to change; amended |
+| 2026-12-01 | D-52 | Holds and faults reach the browser as decision rows: on each change into HOLD or FAULT the host sends {"t":"decision","source":"event","verdict":"HOLD" or "FAULT","rule",...,"sent":"(no command: watchdog event)","reply":"mode=... hb=..."} from the state frame, replacing the "The arm is held" chat line. | Owner (recommended) |
+| 2026-12-01 | D-53 | Fault's Reconnect is shown disabled (dashed outline) with the visible reason "An operator restarts armgate on QNX"; the browser and host cannot fix a motor fault (D-30, D-43). | Owner (recommended) |
+| 2026-12-01 | D-54 | High contrast follows prefers-contrast: more, plus ?theme=hc for testing; the toggle arrives with Settings (U-10). | Owner (recommended) |
+| 2026-12-01 | D-55 | Switching to the Permissive planner is confirmed inline in the rail, never a pop-up over the scene. | Owner (recommended) |
+| 2026-12-01 | D-56 | Voice: Web Speech recognition (hold to talk) and spoken replies in Short mode (no rule IDs); Settings and the README say plainly that recognition runs in the browser maker's cloud; typing always works. | Owner (recommended) |
 
 ## 8. Change log (append one row per completed task)
 

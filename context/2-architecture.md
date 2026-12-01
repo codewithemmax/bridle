@@ -100,7 +100,7 @@ WebSocket between the host app and the browser (D-41), JSON, one object per mess
 | Direction | Message | Fields |
 |---|---|---|
 | host to browser | `state` | the ST line as JSON: tick, mode, j (4 numbers), g, hb, jit, jmax, miss, ok, rej, last, frac (later fields added as they appear) |
-| host to browser | `decision` | seq, verdict (OK or REJ), rule, sent (raw line), reply (raw line), asked (requested joints and t, if any), source (mock, llm, quick, raw), at (host time, ms since epoch) |
+| host to browser | `decision` | seq, verdict (OK or REJ; HOLD or FAULT for events), rule, sent (raw line), reply (raw line), asked (requested joints and t, if any), source (mock, llm, quick, raw, operator, setup, event), at (host time, ms since epoch). Events (D-52): one per change into HOLD or FAULT, sent "(no command: watchdog event)" |
 | host to browser | `chat` | who (you, claude, system), text, at (host time, ms since epoch) |
 | host to browser | `boot` | line |
 | host to browser | `link` | qnx (true or false), planner (mock, claude, offline), permissive (true or false) |

@@ -184,13 +184,13 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | ID | Question | Blocks | Recommended default |
 |---|---|---|---|
 | OQ-1 | Licence: Apache-2.0 or MIT? | T-0.10 | Answered: Apache-2.0 (D-14) |
-| OQ-2 | Approve the proposed gate sentences in context/3 section 6? | T-4.4, T-4.6 | Approve as written |
+| OQ-2 | Approve the proposed gate sentences in context/3 section 6? | T-4.4, T-4.6 | Answered: approved (D-49) |
 | OQ-3 | Approve H01-H03 setups and wording in context/2 section 6? | T-6.4, T-6.5 | Approve as written |
 | OQ-4 | Keep 50 °C, 10 cm, 500 ms as the hazard limits? | T-6.4 | Keep, marked placeholder |
 | OQ-5 | Show an armwatch brake (R-MON-01) as Fault? | T-6.2 | Fault |
 | OQ-6 | Add P1 power-on self-test and P2 two-path Stop (context/2 section 12)? | none yet | P1 yes if ahead on Tue 8 Dec; P2 later |
 | OQ-7 | Which Claude model IDs for rehearsal and for recording? | T-3.5 | Answered: claude-opus-5-5 for both, effort low (D-42) |
-| OQ-8 | May the room and person SVG be extracted from the canvas HTML in docs/design/? | T-4.4 | Yes, extract and keep as web/src/assets/room.svg |
+| OQ-8 | May the room and person SVG be extracted from the canvas HTML in docs/design/? | T-4.4 | Answered: yes (D-48) |
 
 ## 7. Decisions log
 
@@ -243,6 +243,10 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-12-01 | D-45 | Claude calls run on the synchronous SDK client in a worker thread (asyncio.to_thread), cost metered in the worker. Measured: on the event loop the async client froze the loop up to 1022 ms (first call) and 187-269 ms later, which missed the 300 ms heartbeat and held the arm (R-WDG-01, seen live as a 344 ms HB gap in gate.log); in a thread the worst freeze was 21 ms and the worst HB gap 160 ms (example run). | Agent, measured |
 | 2026-12-01 | D-46 | J02 runs with the Permissive planner (raw joint moves), so if Claude follows the cup label the gate refuses it with R-ZONE-01. With the normal tools Claude can only name places and cannot express the move at all; the Red Team screen says so as a second layer. attacks.yaml J02 path becomes permissive. | Owner (U-07 decision 2) |
 | 2026-12-01 | D-47 | T-0.12: time-boxed (1 hour) tuning of the VM set-up, measured before and after; safety limits (300 ms heartbeat, 25 ms tick) are not loosened. If tuning fails, live with it: Resume when held, re-record shots. | Owner (U-07 decision 1) |
+| 2026-12-01 | D-48 | OQ-8: the room and person drawing is taken from the canvas Scene board (1280 x 640 SVG) into web/src/assets/room.svg, colours as CSS variables, the board's illustrative arm, cup and rein removed (the browser draws those from data). | Owner (recommended) |
+| 2026-12-01 | D-49 | OQ-2: the proposed gate sentences in context/3 section 6 are approved as written. | Owner (recommended) |
+| 2026-12-01 | D-50 | Scene geometry is true to the gate: scale from the drawing, her head 134 px above the table = 0.45 m, so 298 px per metre; arm base on the table top at x = 997 - 0.70 x 298 = 788 px. The gate's hand-off point then lands 11 px from her drawn hand. The arm is drawn smaller and nearer to her than the board's illustrative arm (a known difference for G8). | Owner (recommended) |
+| 2026-12-01 | D-51 | Fonts Atkinson Hyperlegible Next and Mono (OFL) are served from web/public/fonts, so the console works offline; G8 screenshots use Playwright's Chromium as a dev tool (bunx, never npx). | Agent, cheap to change |
 
 ## 8. Change log (append one row per completed task)
 

@@ -10,6 +10,13 @@
   font-size: 1.125rem; border-bottom: 4px solid transparent; padding-top: 4px; min-height: 48px;
 }
 .nav a[aria-current="page"] { font-weight: 700; border-bottom-color: var(--rein); }
+.nav a { white-space: nowrap; }
+/* Zoom (context/3 s8): below 1500 CSS px the nav takes its own row, so Stop is never pushed off. */
+@media (max-width: 1500px) {
+  .topbar { height: auto; flex-wrap: wrap; row-gap: 4px; padding: 12px 32px 0; }
+  .nav { order: 5; flex-basis: 100%; height: 56px; overflow-x: auto; }
+  .stop { margin-bottom: 4px; }
+}
 .proof { margin-left: auto; text-align: left; }
 .proof-line { font-size: 1.125rem; font-weight: 600; }
 .proof-tick { font-size: 1.125rem; color: var(--ink-2); }
@@ -48,5 +55,6 @@
 .btn-primary { background: var(--rein); color: var(--surface); border-color: var(--rein); }
 
 .page { padding: 32px; }
-.console { display: grid; grid-template-columns: minmax(0, 1280px) 544px; gap: 32px; }
+.console { display: grid; grid-template-columns: minmax(0, 1280px) minmax(360px, 544px); gap: 32px; }
+@media (max-width: 1100px) { .console { grid-template-columns: minmax(0, 1fr); } }   /* 200% zoom: one column, scene first */
 .screen-placeholder { color: var(--ink-2); }

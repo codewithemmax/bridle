@@ -65,7 +65,7 @@ export function reinSvg(r: ReinState): string {
     // two pause bars just past the cup, which sits at the gripper (board 02)
     const { x, y } = r.stopped;
     out += `<path class="rein-held" d="M${(x + 46).toFixed(1)} ${(y - 14).toFixed(1)}v28M${(x + 56).toFixed(1)} ${(y - 14).toFixed(1)}v28"/>` +
-      `<text class="rein-label held" text-anchor="middle" x="${Math.min(x, PERSON_LEFT_PX - 80).toFixed(0)}" y="${TABLE_LABEL_Y}">Stopped here</text>`;
+      `<text class="rein-label held" text-anchor="end" x="${Math.min(x + 56, PERSON_LEFT_PX - 16).toFixed(0)}" y="${TABLE_LABEL_Y}">Stopped here</text>`;
   }
   // Labels end to the left of the strand and above it, so they never sit on the person
   // (context/3 section 7); she is to the right of the arm.

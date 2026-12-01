@@ -117,6 +117,7 @@ export class Scene {
   private chip: HTMLElement;
   private sentence: HTMLElement;
   private detail: HTMLElement;
+  private pic: HTMLElement;
   private action: HTMLButtonElement;
   private reason: HTMLElement;
   private alert: HTMLElement;
@@ -132,7 +133,12 @@ export class Scene {
     this.focusStop = opts.focusStop;
     this.el = document.createElement("section");
     this.el.className = "scene";
-    this.el.setAttribute("role", "img");
+    // Only the drawing is an image; the text block and its buttons stay readable (context/3 s8).
+    this.pic = document.createElement("div");
+    this.pic.className = "scene-pic";
+    this.pic.setAttribute("role", "img");
+    const stage = document.createElement("div");
+    stage.className = "scene-stage";
 
     const room = document.createElement("div");
     room.className = "scene-room";
@@ -191,7 +197,16 @@ export class Scene {
     this.alert.setAttribute("role", "alert");
     text.append(this.live, this.said, this.request, line, this.detail, act, this.alert);
 
-    this.el.append(room, this.arm.canvas, this.overlay, text);
+    stage.append(room, this.arm.canvas, this.overlay);
+    this.pic.append(stage);
+    this.el.append(text, this.pic);
+    // Zoom (context/3 s8): the drawing scales to its column; text never shrinks. Below full
+    // size the text block moves above the drawing instead of over it.
+    new ResizeObserver(() => {
+      const k = Math.min(1, this.el.clientWidth / W);
+      stage.style.setProperty("--k", k.toFixed(4));
+      this.el.classList.toggle("compact", k < 0.999);
+    }).observe(this.el);
   }
 
   recolour(): void { this.arm.recolour(); }
@@ -253,7 +268,7 @@ export class Scene {
     this.detail.innerHTML = this.detailLine(d.state, d.rule);
     this.renderAction(d.state, c.chip, c.sentence);
 
-    this.el.setAttribute("aria-label",
+    this.pic.setAttribute("aria-label",
       "A woman in a wheelchair at her kitchen table. The simulated robot arm is mounted on the table" +
       (f && f.g > 0.5 ? " and holds her cup. " : ". ") + `${c.chip}: ${c.sentence}`);
   }

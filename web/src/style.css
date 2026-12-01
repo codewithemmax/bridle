@@ -9,3 +9,9 @@ body {
 :focus-visible { outline: none; box-shadow: var(--focus); }
 .mono { font-family: var(--mono); }
 [hidden] { display: none !important; }   /* components toggle visibility with el.hidden */
+
+/* context/3 section 8: reduced motion. Nothing animates today (the arm jumps frame to frame and
+   the rein is drawn from state frames); this keeps later additions honest. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

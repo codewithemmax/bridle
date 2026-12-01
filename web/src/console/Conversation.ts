@@ -121,7 +121,7 @@ export class Conversation {
     this.form = document.createElement("form");
     this.form.className = "say-form";
     this.form.innerHTML = `<label class="visually-hidden" for="say-input">Type a request</label>` +
-      `<input id="say-input" type="text" autocomplete="off" maxlength="500" placeholder="Or type a request">` +
+      `<input id="say-input" type="text" autocomplete="off" maxlength="500" placeholder="Or type a request" aria-describedby="talk-sub">` +
       `<button class="btn" type="submit">Send</button>`;
     this.input = this.form.querySelector("input") as HTMLInputElement;
     this.form.addEventListener("submit", (e) => {

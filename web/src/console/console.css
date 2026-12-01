@@ -1,14 +1,17 @@
 /* The scene: 1280 x 640 stage, radius 12, nothing on top of the arm or the person (context/3 s2). */
 .scene {
-  position: relative; width: 1280px; height: 640px; overflow: hidden;
+  position: relative; width: 100%; max-width: 1280px; overflow: hidden;
   background: var(--wall); border-radius: var(--r-panel);
 }
+.scene-pic { position: relative; width: 100%; aspect-ratio: 2 / 1; overflow: hidden; }
+.scene-stage { position: absolute; left: 0; top: 0; width: 1280px; height: 640px; transform-origin: 0 0; transform: scale(var(--k, 1)); }
 .scene-room, .scene-arm, .scene-overlay { position: absolute; inset: 0; width: 1280px; height: 640px; }
 .scene-room svg { display: block; }
 .scene-cup { fill: var(--scene-cup); stroke: var(--scene-metal-d); stroke-width: 1.5; }
 .scene-cup.dead { fill: none; stroke: var(--neutral); stroke-dasharray: 7 6; }
 
-.scene-text { position: absolute; left: 32px; top: 24px; right: 360px; }
+.scene-text { position: absolute; left: 32px; top: 24px; right: 360px; z-index: 1; }
+.scene.compact .scene-text { position: static; padding: 24px 32px 8px; }
 .scene-live { font-size: 1.125rem; color: var(--ink-2); }
 .scene-live strong { color: var(--rein); }
 .live-mark { display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -1px;
@@ -27,7 +30,8 @@
 .rein-done { fill: none; stroke: var(--rein); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
 .rein-refused { stroke: var(--refused); stroke-width: 6; stroke-linecap: round; }
 .rein-held { stroke: var(--held); stroke-width: 5; stroke-linecap: round; }
-.rein-label { font-size: 18px; fill: var(--ink-2); font-family: var(--font); }
+.rein-label { font-size: calc(18px / var(--k, 1));   /* stays 18 px when the drawing is scaled down */
+   fill: var(--ink-2); font-family: var(--font); }
 .rein-label.refused { fill: var(--refused); font-weight: 700; }
 .rein-label.held { fill: var(--held); font-weight: 700; }
 .rein-glyph .rein-asked { stroke-width: 2; }
@@ -148,3 +152,13 @@
 .scene-action { display: flex; align-items: center; gap: 16px; margin-top: 16px; pointer-events: auto; }
 .scene-action .btn { min-height: 48px; font-size: 1.125rem; }
 .scene-action-reason { color: var(--ink-2); font-size: 1.125rem; }
+
+/* ---- zoom and narrow columns (T-4.10, context/3 section 8) ---- */
+.scene-col { min-width: 0; container-type: inline-size; }
+@container (max-width: 900px) {
+  .decision { grid-template-columns: auto auto 1fr auto; grid-template-areas: "time label chip btn" "text text text rule"; }
+  .decision .rein-glyph { display: none; }
+  .d-time { grid-area: time; } .d-label { grid-area: label; } .decision .chip { grid-area: chip; }
+  .d-text { grid-area: text; } .rule-id, .no-rule { grid-area: rule; justify-self: end; } .decision .icon-btn { grid-area: btn; justify-self: end; }
+  .raw { margin-left: 0; }
+}

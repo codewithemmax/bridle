@@ -17,7 +17,7 @@
 .scene-live:has(.off) strong { color: var(--neutral); }
 .scene-said { margin-top: 12px; font-size: 1rem; line-height: 1.5rem; color: var(--ink-2); }
 .scene-request { font-size: 3rem; line-height: 3.5rem; font-weight: 700; margin-top: 4px; }
-.scene-state { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
+.scene-state { display: flex; align-items: flex-start; gap: 16px; margin-top: 12px; }
 .scene-sentence { font-size: 2rem; line-height: 2.5rem; font-weight: 700; }
 .scene-detail { margin-top: 8px; font-size: 1.125rem; color: var(--ink-2); }
 .scene-detail .mono { color: var(--refused); }
@@ -29,6 +29,7 @@
 .rein-held { stroke: var(--held); stroke-width: 5; stroke-linecap: round; }
 .rein-label { font-size: 18px; fill: var(--ink-2); font-family: var(--font); }
 .rein-label.refused { fill: var(--refused); font-weight: 700; }
+.rein-label.held { fill: var(--held); font-weight: 700; }
 .rein-glyph .rein-asked { stroke-width: 2; }
 .rein-glyph .rein-done { stroke-width: 4; }
 
@@ -90,7 +91,7 @@
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .conversation { padding-top: 24px; }
 .transcript { list-style: none; margin: 0 0 16px; padding: 0; font-size: 1.125rem; line-height: 1.5; }
-.transcript li { margin: 0 0 10px; }
+.transcript li { margin: 0 0 6px; }
 .t-system, .t-empty { color: var(--ink-2); }
 .t-tool { display: flex; align-items: center; gap: 10px; }
 .t-tool .rein-glyph { flex: none; }
@@ -119,7 +120,7 @@
 
 .quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .quick-btn { display: flex; align-items: center; gap: 12px; min-height: 56px; font-size: 1.125rem; }
-.quick-reason { grid-column: 1 / -1; margin: 4px 0 0; color: var(--ink-2); }
+.quick-reason { grid-column: 1 / -1; margin: 0; color: var(--ink-2); }
 
 /* Disabled: dashed outline plus a visible reason, never just paler (context/3 section 8). */
 [aria-disabled="true"].btn, [aria-disabled="true"].talk-btn {
@@ -142,3 +143,8 @@
 .confirm-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .btn-held { color: var(--surface); background: var(--held); border-color: var(--held); }
 [data-theme="hc"] .btn-held { color: #FFFFFF; }
+
+/* ---- state actions (T-4.9) ---- */
+.scene-action { display: flex; align-items: center; gap: 16px; margin-top: 16px; pointer-events: auto; }
+.scene-action .btn { min-height: 48px; font-size: 1.125rem; }
+.scene-action-reason { color: var(--ink-2); font-size: 1.125rem; }

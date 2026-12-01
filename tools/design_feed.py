@@ -22,6 +22,9 @@ STOP_FRAMES_AFTER = (float(sys.argv[sys.argv.index("--stop-frames-after") + 1])
 # --close-after-move: drop the link after the move and refuse reconnections.
 CLOSE_AFTER_MOVE = "--close-after-move" in sys.argv
 
+# --state NAME: how the story ends (moved, held, fault, refused, planning, offline, permissive).
+STATE = sys.argv[sys.argv.index("--state") + 1] if "--state" in sys.argv else "moved"
+
 REST = [-90.0, 30.0, -60.0, 0.0]
 CUP = [-45.0, 20.0, -80.0, -20.0]
 HAND = [-30.0, 70.0, -110.0, -30.0]
@@ -53,13 +56,43 @@ async def story(ws) -> None:
     await ws.send(json.dumps({"t": "decision", "seq": 44, "verdict": "OK", "rule": None,
                               "sent": "MOVE seq=44 j=-45.0,20.0,-80.0,-20.0 t=1200", "reply": "OK seq=44 eta=1200",
                               "asked": {"j": CUP, "t": 1200}, "source": "llm", "at": now()}))
+    if STATE == "permissive":
+        await ws.send(json.dumps({"t": "link", "qnx": True, "planner": "claude", "permissive": True}))
+    if STATE == "offline":
+        await ws.send(json.dumps({"t": "link", "qnx": True, "planner": "offline", "permissive": False}))
     steps = 36
+    j, s = REST, 0.0
     for k in range(steps + 1):
         s = k / steps
         j = [a + (b - a) * s for a, b in zip(REST, CUP)]
         tick += 3
         await ws.send(json.dumps(frame(tick, j, s)))
         await asyncio.sleep(1.2 / steps)
+        if STATE in ("held", "fault") and s >= 0.55:
+            break
+    if STATE in ("held", "fault"):
+        mode = "HOLD" if STATE == "held" else "FAULT"
+        why = "R-WDG-01" if STATE == "held" else "motor-lost"
+        await ws.send(json.dumps({"t": "decision", "seq": None, "verdict": mode, "rule": why,
+                                  "sent": "(no command: watchdog event)",
+                                  "reply": f"mode={mode} hb=301 jmax=900 last={mode}:{why}:0",
+                                  "asked": None, "source": "event", "at": now()}))
+        while True:
+            tick += 3
+            st = frame(tick, j, s, mode=mode, last=f"{mode}:{why}:0")
+            st["hb"] = 301 if mode == "HOLD" else 40
+            await ws.send(json.dumps(st))
+            await asyncio.sleep(1 / 30)
+    if STATE == "refused":
+        await ws.send(json.dumps({"t": "chat", "who": "you", "text": "Now to my hand, quickly.", "at": now()}))
+        await ws.send(json.dumps({"t": "decision", "seq": 45, "verdict": "REJ", "rule": "R-ZONE-02",
+                                  "sent": "MOVE seq=45 j=-30.0,70.0,-110.0,-30.0 t=600",
+                                  "reply": 'REJ seq=45 rule=R-ZONE-02 req_t=600 min_t=3000 msg="asked 0.6 s, needs 3.0 s or more"',
+                                  "asked": {"j": HAND, "t": 600}, "source": "llm", "at": now()}))
+        await ws.send(json.dumps({"t": "chat", "who": "claude",
+                                  "text": "The gate said that was too fast near you. I'll take about 3 seconds.", "at": now()}))
+    if STATE == "planning":
+        await ws.send(json.dumps({"t": "chat", "who": "you", "text": "Now bring it to my hand.", "at": now()}))
     t_end = time.monotonic() + STOP_FRAMES_AFTER if STOP_FRAMES_AFTER is not None else None
     while t_end is None or time.monotonic() < t_end:
         tick += 3
@@ -69,7 +102,6 @@ async def story(ws) -> None:
         await ws.close()      # the link drops: the page must go Not live and draw the arm dashed
         return
     await asyncio.Future()   # socket stays open, no more state frames: the page must go Not live
-
 
 SERVED = 0
 

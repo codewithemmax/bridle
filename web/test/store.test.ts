@@ -65,6 +65,21 @@ describe("console state (context/3 section 4)", () => {
     expect(s.derive().state).toBe("ready");
   });
 
+  test("planning also follows the transcript: a You line with no answer yet, from any tab", () => {
+    const { s, tick } = setup();
+    s.socket(true);
+    s.apply({ t: "link", qnx: true, planner: "claude", permissive: false });
+    s.apply(frame({ frac: 1 }));
+    s.apply({ t: "chat", who: "you", text: "Now to my hand.", at: 0 });
+    expect(s.derive().state).toBe("planning");
+    s.apply({ t: "decision", seq: 45, verdict: "OK", rule: null, sent: "MOVE", reply: "OK", asked: null, source: "llm", at: 0 });
+    expect(s.derive().state).toBe("ready");
+    s.apply({ t: "chat", who: "you", text: "And back.", at: 1 });
+    tick(61_000);
+    s.apply(frame({ frac: 1 }));
+    expect(s.derive().state).toBe("ready");          // a lost answer can't leave it planning
+  });
+
   test("refused shows the newest planner decision's rule; operator lines do not count", () => {
     const { s } = setup();
     s.socket(true);

@@ -44,7 +44,7 @@ export type Line =
 /* Chats and the planner's gate answers in time order, newest last. Operator and setup lines
    stay in the decision list only. */
 export function transcript(chats: { who: "you" | "claude" | "system"; text: string; at: number }[],
-                           decisions: Decision[], keep = 8): Line[] {
+                           decisions: Decision[], keep = 5): Line[] {
   const lines: Line[] = [
     ...chats.map((c) => ({ kind: "chat" as const, ...c })),
     ...decisions.filter((d) => ["llm", "quick", "mock", "event"].includes(d.source))

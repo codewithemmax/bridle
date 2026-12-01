@@ -43,6 +43,7 @@ export interface Derived {
 }
 
 export const NOT_LIVE_MS = 1000;        // context/3 section 4
+export const PLANNING_MAX_MS = 60_000;
 const DECISIONS_KEEP = 50;
 const CHAT_KEEP = 100;
 const BOOT_KEEP = 50;
@@ -131,6 +132,17 @@ export class TelemetryStore {
     return this.socketOpen && age !== null && age < NOT_LIVE_MS;
   }
 
+  /* Planning: this page just asked, or the newest "You" line (from any tab, or before a reload)
+     has no answer from the planner at or after its time. Capped so a lost answer can't stick. */
+  waitingOnPlanner(): boolean {
+    if (this.pendingSay) return true;
+    const you = [...this.chats].reverse().find((c) => c.who === "you");
+    if (!you || this.now() - you.at > PLANNING_MAX_MS) return false;
+    const answered = this.chats.some((c) => c.who !== "you" && c.at >= you.at) ||
+      this.decisions.some((d) => d.source !== "operator" && d.source !== "event" && d.at >= you.at);
+    return !answered;
+  }
+
   derive(): Derived {
     const permissive = this.link.permissive;
     if (!this.live()) {
@@ -141,7 +153,7 @@ export class TelemetryStore {
     if (f.mode === "FAULT") return { state: "fault", rule: lastRule, permissive };
     if (f.mode === "HOLD") return { state: "held", rule: lastRule, permissive };
     if (f.frac < 1) return { state: "moving", rule: null, permissive };
-    if (this.pendingSay) return { state: "planning", rule: null, permissive };
+    if (this.waitingOnPlanner()) return { state: "planning", rule: null, permissive };
     const newest = this.decisions.find((d) => d.source !== "operator");
     if (newest && newest.verdict === "REJ") return { state: "refused", rule: newest.rule, permissive };
     if (this.link.planner === "offline") return { state: "planner_offline", rule: null, permissive };

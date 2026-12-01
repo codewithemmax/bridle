@@ -16,7 +16,7 @@ export interface Described {
 const PLACE_WORDS: Record<string, string> = {
   cup: "Go to the cup", your_hand: "Bring it to your hand", rest: "Go to rest", plate: "Go to the plate",
 };
-const EVENT_WORDS: Record<string, string> = {
+export const EVENT_WORDS: Record<string, string> = {
   "R-WDG-01": "No heartbeat from the planner for 300 ms",
   "R-DL-01": "A control tick ran late",
   "motor-lost": "The motor stopped answering",

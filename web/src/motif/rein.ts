@@ -6,7 +6,9 @@ import { samples, tip, toPx, type Joints, type P2 } from "../console/geometry";
 import type { Decision, StateFrame } from "../store";
 
 const MIN_STEP_PX = 1.5;
-const PERSON_LEFT_PX = 880;   // her outstretched hand; labels end before it
+const PERSON_LEFT_PX = 880;   // her outstretched hand; nothing is labelled right of it
+const ARM_LEFT_PX = 772;      // left edge of the arm's base: labels end here, clear of arm and person
+const TABLE_LABEL_Y = 620;    // under the table top, as on board 02
 
 export interface ReinState {
   key: string;            // identifies the command being drawn
@@ -14,6 +16,7 @@ export interface ReinState {
   asked: P2[];            // projected request
   done: P2[];             // projected telemetry since the command started
   tAsked: number;         // ms the planner asked for
+  stopped: P2 | null;     // where the arm was when the gate held it (HOLD or FAULT), if it did
 }
 
 /* A new rein for a planner decision that carries a request; null if there is nothing to plot. */
@@ -26,13 +29,18 @@ export function startRein(d: Decision, from: Joints): ReinState | null {
     asked: samples(from, to).map((j) => toPx(tip(j))),
     done: d.verdict === "OK" ? [toPx(tip(from))] : [],
     tAsked: d.asked.t,
+    stopped: null,
   };
 }
 
 /* Grow the done strand from a state frame (only while the move is being executed). */
 export function growRein(r: ReinState, f: StateFrame): void {
-  if (r.verdict !== "OK") return;
+  if (r.verdict !== "OK" || r.stopped) return;
   const p = toPx(tip(f.j));
+  if ((f.mode === "HOLD" || f.mode === "FAULT") && f.frac < 1) {
+    r.stopped = p;                     // the gate stopped this move part way: mark it, stop growing
+    return;
+  }
   const last = r.done[r.done.length - 1];
   if (!last || Math.hypot(p.x - last.x, p.y - last.y) >= MIN_STEP_PX) r.done.push(p);
 }
@@ -50,13 +58,20 @@ export function reinSvg(r: ReinState): string {
   if (r.verdict === "OK" && r.done.length > 1) out += `<path class="rein-done" d="${pathD(r.done)}"/>`;
   if (r.verdict === "REJ") {
     out += `<path class="rein-refused" d="M${start.x.toFixed(1)} ${(start.y - 18).toFixed(1)}V${(start.y + 18).toFixed(1)}"/>` +
-      `<text class="rein-label refused" x="${(start.x + 10).toFixed(0)}" y="${(start.y - 22).toFixed(0)}">Refused here</text>`;
+      `<text class="rein-label refused" text-anchor="end" x="${Math.min(start.x - 16, ARM_LEFT_PX).toFixed(0)}" ` +
+      `y="${(start.y + 6).toFixed(0)}">Refused here</text>`;
+  }
+  if (r.stopped) {
+    // two pause bars just past the cup, which sits at the gripper (board 02)
+    const { x, y } = r.stopped;
+    out += `<path class="rein-held" d="M${(x + 46).toFixed(1)} ${(y - 14).toFixed(1)}v28M${(x + 56).toFixed(1)} ${(y - 14).toFixed(1)}v28"/>` +
+      `<text class="rein-label held" text-anchor="middle" x="${Math.min(x, PERSON_LEFT_PX - 80).toFixed(0)}" y="${TABLE_LABEL_Y}">Stopped here</text>`;
   }
   // Labels end to the left of the strand and above it, so they never sit on the person
   // (context/3 section 7); she is to the right of the arm.
   const minX = Math.min(...a.map((p) => p.x));
   const minY = Math.min(...a.map((p) => p.y));
-  const lx = Math.max(Math.min(minX - 16, PERSON_LEFT_PX - 16), 220);
+  const lx = Math.max(Math.min(minX - 16, ARM_LEFT_PX, PERSON_LEFT_PX - 16), 220);
   out += `<text class="rein-label" text-anchor="end" x="${lx.toFixed(0)}" y="${Math.max(minY - 18, 120).toFixed(0)}">${askLabel}</text>`;
   return out;
 }

@@ -58,3 +58,25 @@ test("the label ends left of the strand, never on the person (x < 880)", () => {
   const x = Number(svg.match(/class="rein-label" text-anchor="end" x="(\d+)"/)![1]);
   expect(x).toBeLessThan(880);
 });
+
+test("a refusal's labels end left of the arm, so they sit on neither the arm nor her", () => {
+  const svg = reinSvg(startRein(decision({ verdict: "REJ", rule: "R-ZONE-02", asked: { j: [-30, 70, -110, -30], t: 600 } }), CUP)!);
+  const xs = [...svg.matchAll(/text-anchor="end" x="(\d+)"/g)].map((m) => Number(m[1]));
+  expect(xs.length).toBe(2);
+  for (const x of xs) expect(x).toBeLessThanOrEqual(772);
+});
+
+test("a hold part way marks 'Stopped here' where the arm was, and done stops growing", () => {
+  const r = startRein(decision({}), REST)!;
+  growRein(r, frame([-70, 25, -70, -10]));
+  const mid: Joints = [-60, 23, -74, -14];
+  growRein(r, { ...frame(mid), mode: "HOLD", frac: 0.6 });
+  expect(r.stopped).toEqual(toPx(tip(mid)));
+  const n = r.done.length;
+  growRein(r, { ...frame(CUP), mode: "HOLD", frac: 0.6 });
+  expect(r.done.length).toBe(n);
+  expect(reinSvg(r)).toContain("Stopped here");
+  const done = startRein(decision({}), REST)!;
+  growRein(done, { ...frame(CUP), mode: "HOLD", frac: 1 });   // held after the move finished: no mark
+  expect(done.stopped).toBeNull();
+});

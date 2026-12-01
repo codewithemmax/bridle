@@ -14,6 +14,15 @@ import { Decisions } from "./console/Decisions";
 import { Gate } from "./console/Gate";
 import { Conversation } from "./console/Conversation";
 
+/* High contrast (D-54): follows prefers-contrast: more; ?theme=hc forces it for testing. */
+const contrast = matchMedia("(prefers-contrast: more)");
+function applyTheme(): void {
+  const forced = new URLSearchParams(location.search).get("theme");
+  const hc = forced === "hc" || (forced !== "standard" && contrast.matches);
+  if (hc) document.documentElement.dataset.theme = "hc"; else delete document.documentElement.dataset.theme;
+}
+applyTheme();
+
 const store = new TelemetryStore();
 const link = new Link(store);
 
@@ -24,7 +33,10 @@ const top = new TopBar(store, { stop, go: (s) => show(s) });
 const band = new PermissiveBand(store, () => link.send({ t: "planner", mode: "normal" }));
 const main = document.createElement("main");
 main.className = "page";
-const scene = new Scene(store);
+const scene = new Scene(store, {
+  resume: () => { link.send({ t: "resume" }); },
+  focusStop: () => { document.querySelector<HTMLButtonElement>(".topbar .stop")?.focus(); },
+});
 const consoleView = document.createElement("div");
 consoleView.className = "console";
 const sceneCol = document.createElement("div");
@@ -82,5 +94,6 @@ document.addEventListener("keydown", (e) => {
 
 document.querySelector("#app")?.append(top.el, band.el, main);
 store.subscribe(render);
+contrast.addEventListener("change", () => { applyTheme(); scene.recolour(); render(); });
 show(screen);
 link.start();

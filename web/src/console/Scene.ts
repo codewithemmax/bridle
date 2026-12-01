@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import roomSvg from "../assets/room.svg?raw";
 import { copyFor, RULES } from "../copy/gateSentences";
+import { EVENT_WORDS } from "../copy/describe";
 import { icon } from "../shell/icons";
 import type { TelemetryStore } from "../store";
 import { chain, tip, toPx, type Joints } from "./geometry";
@@ -116,13 +117,19 @@ export class Scene {
   private chip: HTMLElement;
   private sentence: HTMLElement;
   private detail: HTMLElement;
+  private action: HTMLButtonElement;
+  private reason: HTMLElement;
+  private alert: HTMLElement;
+  private lastState = "";
+  private focusStop: () => void;
   readonly overlay: SVGSVGElement;
   private reinLayer: SVGGElement;
   private rein: ReinState | null = null;
   private reinFor = "";
 
-  constructor(store: TelemetryStore) {
+  constructor(store: TelemetryStore, opts: { resume: () => void; focusStop: () => void }) {
     this.store = store;
+    this.focusStop = opts.focusStop;
     this.el = document.createElement("section");
     this.el.className = "scene";
     this.el.setAttribute("role", "img");
@@ -164,7 +171,25 @@ export class Scene {
     line.append(this.chip, this.sentence);
     this.detail = document.createElement("div");
     this.detail.className = "scene-detail";
-    text.append(this.live, this.said, this.request, line, this.detail);
+    // the state's one action: Resume when held; Reconnect when in fault, disabled with its
+    // reason because only an operator restarting armgate on QNX clears a fault (D-30, D-53)
+    const act = document.createElement("div");
+    act.className = "scene-action";
+    this.action = document.createElement("button");
+    this.action.type = "button";
+    this.action.className = "btn";
+    this.action.addEventListener("click", () => {
+      if (this.action.getAttribute("aria-disabled") !== "true") opts.resume();
+    });
+    this.reason = document.createElement("span");
+    this.reason.id = "scene-action-reason";
+    this.reason.className = "scene-action-reason";
+    act.append(this.action, this.reason);
+    act.hidden = true;
+    this.alert = document.createElement("div");
+    this.alert.className = "visually-hidden";
+    this.alert.setAttribute("role", "alert");
+    text.append(this.live, this.said, this.request, line, this.detail, act, this.alert);
 
     this.el.append(room, this.arm.canvas, this.overlay, text);
   }
@@ -226,10 +251,35 @@ export class Scene {
     this.chip.innerHTML = `${icon(c.icon, 18)}<span>${c.chip}</span>`;
     this.sentence.textContent = c.sentence;
     this.detail.innerHTML = this.detailLine(d.state, d.rule);
+    this.renderAction(d.state, c.chip, c.sentence);
 
     this.el.setAttribute("aria-label",
       "A woman in a wheelchair at her kitchen table. The simulated robot arm is mounted on the table" +
       (f && f.g > 0.5 ? " and holds her cup. " : ". ") + `${c.chip}: ${c.sentence}`);
+  }
+
+  private renderAction(state: string, chip: string, sentence: string): void {
+    const box = this.action.parentElement as HTMLElement;
+    box.hidden = state !== "held" && state !== "fault";
+    if (state === "held") {
+      this.action.textContent = "Resume";
+      this.action.removeAttribute("aria-disabled");
+      this.action.removeAttribute("aria-describedby");
+      this.reason.textContent = "";
+    } else if (state === "fault") {
+      this.action.textContent = "Reconnect";
+      this.action.setAttribute("aria-disabled", "true");
+      this.action.setAttribute("aria-describedby", this.reason.id);
+      this.reason.textContent = "An operator restarts armgate on QNX.";
+    }
+    // Held, Fault and Not live announce themselves and move focus to their one action
+    if (state !== this.lastState && (state === "held" || state === "fault" || state === "not_live")) {
+      this.alert.textContent = `${chip}. ${sentence}`;
+      if (state === "not_live") this.focusStop(); else this.action.focus();
+    } else if (state !== this.lastState) {
+      this.alert.textContent = "";
+    }
+    this.lastState = state;
   }
 
   private detailLine(state: string, rule: string | null): string {
@@ -237,9 +287,11 @@ export class Scene {
     const f = this.store.frame;
     const esc = (t: string) => t.replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[ch] as string));
     if ((state === "refused" || state === "held" || state === "fault") && rule) {
-      const msg = state === "refused" && newest?.reply ? (newest.reply.match(/msg="([^"]*)"/)?.[1] ?? "") : (RULES[rule]?.detail ?? "");
+      const msg = state === "refused" && newest?.reply ? (newest.reply.match(/msg="([^"]*)"/)?.[1] ?? "")
+        : (RULES[rule]?.detail ?? EVENT_WORDS[rule]?.toLowerCase() ?? "");
       return `<span class="mono">${esc(rule)}</span>${msg ? " · " + esc(msg) : ""}`;
     }
+    if (state === "planning") return "";           // the last move's line would read as this request's
     if (state === "moving" && newest?.asked && f) {
       const left = (newest.asked.t * (1 - f.frac)) / 1000;
       return `Allowed by the gate · move ${newest.seq} · ${left.toFixed(1)} s left`;

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import time
 from collections import deque
 from typing import Any, Protocol
 
@@ -176,12 +177,13 @@ class Hub:
         await self.broadcast({"t": "boot", "line": line})
 
     async def _on_decision(self, d: dict[str, object]) -> None:
+        d.setdefault("at", int(time.time() * 1000))       # when it happened, not when a page saw it
         self.decisions.append(d)
         self.decisions_all.append(d)
         await self.broadcast(d)
 
     async def _on_chat(self, who: str, text: str) -> None:
-        msg = {"t": "chat", "who": who, "text": text}
+        msg = {"t": "chat", "who": who, "text": text, "at": int(time.time() * 1000)}
         self.chats.append(msg)
         await self.broadcast(msg)
 

@@ -133,7 +133,8 @@ def test_say_echoes_and_runs_the_mock_planner() -> None:
         ws.send_json({"t": "say", "text": "Bring me my cup."})
         got = collect(ws, lambda m, g: m["t"] == "chat" and m["text"].startswith("Here it is"))
         chats = [m for m in got if m["t"] == "chat"]
-        assert chats[0] == {"t": "chat", "who": "you", "text": "Bring me my cup."}
+        assert {k: v for k, v in chats[0].items() if k != "at"} == {"t": "chat", "who": "you", "text": "Bring me my cup."}
+        assert isinstance(chats[0]["at"], int)   # the host's time, so a late page shows the true time
         assert len(link.lines) == 3
 
 

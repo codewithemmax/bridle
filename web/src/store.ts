@@ -84,14 +84,15 @@ export class TelemetryStore {
       }
       case "decision": {
         const { t: _t, ...rest } = msg;
-        this.decisions.unshift({ ...(rest as unknown as Decision), at: Date.now() });
+        const at = typeof rest.at === "number" ? rest.at : Date.now();   // the host's time, if sent
+        this.decisions.unshift({ ...(rest as unknown as Decision), at });
         this.decisions.length = Math.min(this.decisions.length, DECISIONS_KEEP);
         if ((rest as { source?: string }).source !== "operator") this.pendingSay = false;
         break;
       }
       case "chat": {
         const c = msg as unknown as Chat;
-        this.chats.push({ who: c.who, text: c.text, at: Date.now() });
+        this.chats.push({ who: c.who, text: c.text, at: typeof c.at === "number" ? c.at : Date.now() });
         if (this.chats.length > CHAT_KEEP) this.chats.splice(0, this.chats.length - CHAT_KEEP);
         if (c.who !== "you") this.pendingSay = false;
         break;

@@ -114,3 +114,11 @@ test("ruleFromLast", () => {
   expect(ruleFromLast("-")).toBeNull();
   expect(ruleFromLast(undefined)).toBeNull();
 });
+
+test("chat and decision times come from the host, not from when the page received them", () => {
+  const s = new TelemetryStore(() => 0);
+  s.apply({ t: "chat", who: "you", text: "Bring me my cup.", at: 1764577200000 });
+  s.apply({ t: "decision", seq: 1, verdict: "OK", rule: null, sent: "HB", reply: "OK", asked: null, source: "mock", at: 1764577201000 });
+  expect(s.chats[0].at).toBe(1764577200000);
+  expect(s.decisions[0].at).toBe(1764577201000);
+});

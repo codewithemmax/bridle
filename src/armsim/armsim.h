@@ -31,8 +31,8 @@ void armsim_init(armsim_t *m);
 /* Apply one setpoint and fill the reply. Takes the lock. */
 void armsim_exchange(armsim_t *m, const motor_setpoint_t *sp, motor_reply_t *rep);
 void armsim_query(armsim_t *m, motor_reply_t *rep);
-/* Brake if no setpoint for MOTOR_BRAKE_MS. Takes the lock. */
-void armsim_check(armsim_t *m, uint64_t now_ns);
+/* Brake if no setpoint for MOTOR_BRAKE_MS. Takes the lock and reads the clock under it. */
+void armsim_check(armsim_t *m);
 size_t armsim_snapshot(armsim_t *m, char *buf, size_t size);
 int armsim_brake_start(armsim_t *m);
 

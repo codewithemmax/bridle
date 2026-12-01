@@ -99,12 +99,15 @@ void armsim_query(armsim_t *m, motor_reply_t *rep)
     (void)pthread_mutex_unlock(&m->lock);
 }
 
-void armsim_check(armsim_t *m, uint64_t now_ns)
+void armsim_check(armsim_t *m)
 {
     if (pthread_mutex_lock(&m->lock) != 0) {
         return;
     }
-    if (!m->braked && m->last_sp_ns != 0u &&
+    /* Read the clock under the lock: read before it, a setpoint landing in between made
+     * now - last negative, which wrapped to a huge age and braked for no reason. */
+    uint64_t now_ns = armsim_now_ns();
+    if (!m->braked && m->last_sp_ns != 0u && now_ns > m->last_sp_ns &&
         now_ns - m->last_sp_ns > (uint64_t)MOTOR_BRAKE_MS * 1000000u) {
         m->braked = 1;
         m->n_brake++;
@@ -161,7 +164,7 @@ static void *brake_main(void *arg)
             continue;
         }
         if (pulse.code == CHECK_PULSE_CODE) {
-            armsim_check(m, armsim_now_ns());
+            armsim_check(m);
         }
     }
     return NULL;

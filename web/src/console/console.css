@@ -85,3 +85,60 @@
 .limit-mark { position: absolute; top: -10px; width: 4px; height: 22px; margin-left: -2px; background: var(--ink); border-radius: 2px; }
 .stale .hb-fill, .stale .limit-mark { background: transparent; outline: 2px dashed var(--ink-2); outline-offset: -2px; }
 .stale .bar-value { color: var(--ink-2); }
+
+/* ---- conversation (T-4.8) ---- */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.conversation { padding-top: 24px; }
+.transcript { list-style: none; margin: 0 0 16px; padding: 0; font-size: 1.125rem; line-height: 1.5; }
+.transcript li { margin: 0 0 10px; }
+.t-system, .t-empty { color: var(--ink-2); }
+.t-tool { display: flex; align-items: center; gap: 10px; }
+.t-tool .rein-glyph { flex: none; }
+.tone-text-allowed { color: var(--allowed); }
+.tone-text-refused { color: var(--refused); }
+.tone-text-held { color: var(--held); }
+.tone-text-fault { color: var(--fault); }
+.tone-text-neutral { color: var(--neutral); }
+
+.talk { display: flex; align-items: center; gap: 16px; margin: 8px 0 12px; }
+.talk-btn {
+  width: 72px; height: 72px; flex: none; display: grid; place-items: center; color: var(--surface);
+  background: var(--rein); border: 2px solid var(--rein); border-radius: var(--r-control); cursor: pointer;
+}
+.talk-btn.listening { outline: 4px solid var(--rein); outline-offset: 3px; }
+.talk-text { display: flex; flex-direction: column; gap: 2px; font-size: 1.125rem; }
+.talk-text strong { font-size: 1.25rem; }
+.talk-text span { color: var(--ink-2); }
+
+.say-form { display: flex; gap: 8px; margin-bottom: 16px; }
+.say-form input {
+  flex: 1; min-height: 48px; padding: 0 14px; font: inherit; font-size: 1.125rem; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--r-control);
+}
+.say-form.paused input, .say-form.paused button { border-style: dashed; }
+
+.quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.quick-btn { display: flex; align-items: center; gap: 12px; min-height: 56px; font-size: 1.125rem; }
+.quick-reason { grid-column: 1 / -1; margin: 4px 0 0; color: var(--ink-2); }
+
+/* Disabled: dashed outline plus a visible reason, never just paler (context/3 section 8). */
+[aria-disabled="true"].btn, [aria-disabled="true"].talk-btn {
+  color: var(--ink-2); background: transparent; border: 2px dashed var(--rule-strong); cursor: not-allowed;
+}
+
+.planner { display: flex; align-items: center; gap: 16px; margin-top: 16px; font-size: 1.125rem; }
+.segmented { display: inline-flex; padding: 4px; gap: 4px; background: var(--wall); border-radius: var(--r-control); }
+.segmented button {
+  min-height: 48px; padding: 0 16px; font: inherit; color: var(--ink); background: transparent;
+  border: 1px solid transparent; border-radius: 6px; cursor: pointer;
+}
+.segmented button[aria-checked="true"] { font-weight: 700; background: var(--surface); border-color: var(--rule-strong); }
+.segmented button[data-mode="permissive"][aria-checked="true"] { color: var(--held); background: var(--held-tint); border-color: var(--held); }
+.planner-confirm {
+  margin-top: 12px; padding: 16px; font-size: 1.125rem; background: var(--held-tint);
+  border: 2px solid var(--held); border-radius: var(--r-control);
+}
+.planner-confirm p { margin: 0 0 12px; }
+.confirm-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-held { color: var(--surface); background: var(--held); border-color: var(--held); }
+[data-theme="hc"] .btn-held { color: #FFFFFF; }

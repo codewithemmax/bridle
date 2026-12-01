@@ -12,6 +12,7 @@ import { keyAction, SCREEN_LABELS, type Screen } from "./shell/keys";
 import { Scene } from "./console/Scene";
 import { Decisions } from "./console/Decisions";
 import { Gate } from "./console/Gate";
+import { Conversation } from "./console/Conversation";
 
 const store = new TelemetryStore();
 const link = new Link(store);
@@ -34,7 +35,8 @@ sceneCol.append(scene.el, decisions.el);
 const rail = document.createElement("aside");
 rail.className = "rail";
 rail.setAttribute("aria-label", "The gate and the conversation");
-rail.append(gate.el);
+const conversation = new Conversation(store, (m) => link.send(m));
+rail.append(gate.el, conversation.el);
 consoleView.append(sceneCol, rail);
 
 function show(s: Screen): void {
@@ -56,10 +58,19 @@ function show(s: Screen): void {
 function render(): void {
   top.render();
   band.render();
-  if (screen === "console") { scene.render(); decisions.render(); gate.render(); }
+  if (screen === "console") { scene.render(); decisions.render(); gate.render(); conversation.render(); }
 }
 
+/* Space is hold-to-talk on the console, unless focus is on a control Space already activates. */
+function spaceIsTalk(e: KeyboardEvent): boolean {
+  const t = e.target as HTMLElement | null;
+  const busy = !!t && (["INPUT", "TEXTAREA", "BUTTON", "SELECT", "A"].includes(t.tagName) || t.isContentEditable);
+  return e.key === " " && screen === "console" && !busy;
+}
+document.addEventListener("keyup", (e) => { if (spaceIsTalk(e)) { e.preventDefault(); conversation.stopTalk(); } });
+
 document.addEventListener("keydown", (e) => {
+  if (spaceIsTalk(e)) { e.preventDefault(); if (!e.repeat) conversation.startTalk(); return; }
   const t = e.target as HTMLElement | null;
   const typing = !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
   const a = keyAction(e.key, typing);

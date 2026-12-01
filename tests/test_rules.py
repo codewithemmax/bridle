@@ -5,7 +5,7 @@ import random
 
 import pytest
 
-from conftest import Gate, field, load_attacks
+from gatelib import Gate, field, load_attacks
 
 # Home pose for rule tests: yawed to her right, far from her head and the table.
 HOME = "-90,30,-60,0"

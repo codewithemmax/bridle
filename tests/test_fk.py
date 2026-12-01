@@ -9,7 +9,7 @@ import math
 
 import pytest
 
-from conftest import Gate
+from gatelib import Gate
 
 R = 0.30 + 0.25 + 0.10          # all links straight out
 C30 = math.cos(math.radians(30))

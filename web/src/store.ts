@@ -21,7 +21,7 @@ export interface StateFrame {
 
 export interface Decision {
   seq: number | null;
-  verdict: "OK" | "REJ" | "TIMEOUT" | "DOWN";
+  verdict: "OK" | "REJ" | "TIMEOUT" | "DOWN" | "HOLD" | "FAULT";   // HOLD / FAULT: events (D-52)
   rule: string | null;
   sent: string;
   reply: string;

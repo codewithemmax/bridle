@@ -196,3 +196,17 @@ def test_health_reports_a_silent_gate_and_a_missing_key() -> None:
     assert checks["planner"]["fix"] == "Add BRIDLE_LLM_KEY to .env"
     assert body["all_ok"] is False
     assert "llm_key" not in str(body)
+
+
+def test_hold_becomes_an_event_decision() -> None:
+    link = FakeLink()
+    hub = Hub(CFG, aiproxy=link, paneld=FakePaneld(link), heartbeat=False)  # type: ignore[arg-type]
+    got: list = []
+    hub.decisions_all = got
+    asyncio.run(hub._on_state({"mode": "ARMED", "hb": 40, "jmax": 900, "last": "OK:-:5"}))
+    asyncio.run(hub._on_state({"mode": "HOLD", "hb": 301, "jmax": 900, "last": "HOLD:R-WDG-01:0"}))
+    asyncio.run(hub._on_state({"mode": "HOLD", "hb": 401, "jmax": 900, "last": "HOLD:R-WDG-01:0"}))
+    assert len(got) == 1                                   # one event per change, not per frame
+    ev = got[0]
+    assert (ev["source"], ev["verdict"], ev["rule"]) == ("event", "HOLD", "R-WDG-01")
+    assert ev["sent"] == "(no command: watchdog event)" and "hb=301" in ev["reply"]

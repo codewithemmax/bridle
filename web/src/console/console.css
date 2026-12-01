@@ -31,3 +31,57 @@
 .rein-label.refused { fill: var(--refused); font-weight: 700; }
 .rein-glyph .rein-asked { stroke-width: 2; }
 .rein-glyph .rein-done { stroke-width: 4; }
+
+/* ---- shared section heads (decisions, gate, conversation) ---- */
+.section-head { display: flex; align-items: baseline; gap: 16px; justify-content: space-between; margin: 0 0 12px; }
+.section-head h2 { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.section-meta { color: var(--ink-2); font-size: 1rem; }
+.decisions .section-head { justify-content: flex-start; }
+.mono { font-family: var(--mono); }
+
+/* ---- decisions (T-4.6) ---- */
+.decisions { margin-top: 24px; }
+.decision-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule-strong); }
+.decision {
+  display: grid; grid-template-columns: 92px 96px 96px 128px minmax(0, 1fr) 140px 40px;
+  align-items: center; gap: 0 16px; min-height: 56px; padding: 6px 0; border-bottom: 1px solid var(--rule);
+  font-size: 1.125rem;
+}
+.decision .chip { justify-self: start; font-size: 1rem; padding: 4px 12px; }
+.d-time, .d-label { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.rule-id { color: var(--refused); }
+.no-rule { color: var(--ink-2); }
+.icon-btn {
+  width: 40px; height: 40px; display: grid; place-items: center; padding: 0; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--r-control); cursor: pointer;
+}
+.raw {
+  grid-column: 1 / -1; display: grid; grid-template-columns: 72px 1fr; gap: 4px 16px;
+  margin: 8px 0 4px 172px; padding: 12px 16px; background: var(--surface); border-radius: var(--r-control);
+}
+.raw span { color: var(--ink-2); }
+.raw code { white-space: pre-wrap; word-break: break-all; }
+.decision-empty { padding: 16px 0; color: var(--ink-2); }
+
+/* ---- gate panel (T-4.7) ---- */
+.gate { padding-bottom: 24px; border-bottom: 1px solid var(--rule-strong); }
+.gate-sentence { margin: 8px 0; color: var(--ink-2); font-size: 1.125rem; }
+.gate-sentence + .gate-sentence { color: var(--ink); }
+.bar-row { display: grid; grid-template-columns: 160px 1fr 96px; align-items: center; gap: 16px; min-height: 30px; font-size: 1.125rem; }
+.bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+.heartbeat .bar-value { font-weight: 700; }
+.hb-track { position: relative; height: 8px; background: var(--rule); border-radius: 4px; }
+.hb-fill { position: absolute; inset: 0 auto 0 0; background: var(--ink); border-radius: 4px; }
+.hb-limit { position: absolute; right: 0; top: -6px; width: 2px; height: 20px; background: var(--ink); }
+.heartbeat.over .hb-fill { background: var(--held); }
+.heartbeat.over .bar-value { color: var(--held); }
+.bars { margin-top: 12px; }
+.limit-track { position: relative; height: 2px; margin: 0 2px; background: var(--rule-strong); }
+.limit-track::before, .limit-track::after {
+  content: ""; position: absolute; top: -8px; width: 2px; height: 18px; background: var(--ink-2);
+}
+.limit-track::before { left: -2px; }
+.limit-track::after { right: -2px; }
+.limit-mark { position: absolute; top: -10px; width: 4px; height: 22px; margin-left: -2px; background: var(--ink); border-radius: 2px; }
+.stale .hb-fill, .stale .limit-mark { background: transparent; outline: 2px dashed var(--ink-2); outline-offset: -2px; }
+.stale .bar-value { color: var(--ink-2); }

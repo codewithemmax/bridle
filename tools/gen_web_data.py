@@ -29,6 +29,13 @@ def attacks() -> list[dict]:
     return [{k: c[k] for k in keep if k in c} for c in cases]
 
 
+def poses() -> dict[str, list[float]]:
+    """Named places from the planner (D-39), so the console can say "Go to the cup"."""
+    sys.path.insert(0, str(ROOT / "host"))
+    from bridle_host.planner import scene  # noqa: PLC0415
+    return {name: list(j) for name, j in scene.POSES.items()}
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     lim = limits()
@@ -42,7 +49,9 @@ def main() -> int:
     (OUT / "limits.json").write_text(json.dumps(lim, indent=2) + "\n")
     cases = attacks()
     (OUT / "attacks.json").write_text(json.dumps(cases, indent=2) + "\n")
-    print(f"gen_web_data: {len(lim)} limits, {len(cases)} attack cases -> {OUT.relative_to(ROOT)}")
+    places = poses()
+    (OUT / "poses.json").write_text(json.dumps(places, indent=2) + "\n")
+    print(f"gen_web_data: {len(lim)} limits, {len(cases)} attack cases, {len(places)} places -> {OUT.relative_to(ROOT)}")
     return 0
 
 

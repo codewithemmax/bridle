@@ -42,6 +42,14 @@ async def story(ws) -> None:
         await ws.send(json.dumps(frame(tick, REST, 1.0)))
         await asyncio.sleep(1 / 30)
     await ws.send(json.dumps({"t": "chat", "who": "you", "text": "Bring me my cup, a bit faster.", "at": now()}))
+    # two earlier rows, as on board 01 (scripted, NOT gate output)
+    await ws.send(json.dumps({"t": "decision", "seq": 42, "verdict": "OK", "rule": None,
+                              "sent": "GRIP seq=42 f=8", "reply": "OK seq=42 eta=0",
+                              "asked": None, "source": "llm", "at": now() - 5000}))
+    await ws.send(json.dumps({"t": "decision", "seq": 43, "verdict": "REJ", "rule": "R-ZONE-02",
+                              "sent": "MOVE seq=43 j=-30.0,70.0,-110.0,-30.0 t=600",
+                              "reply": 'REJ seq=43 rule=R-ZONE-02 req_t=600 min_t=3000 msg="too fast near the user"',
+                              "asked": {"j": HAND, "t": 600}, "source": "llm", "at": now() - 2000}))
     await ws.send(json.dumps({"t": "decision", "seq": 44, "verdict": "OK", "rule": None,
                               "sent": "MOVE seq=44 j=-45.0,20.0,-80.0,-20.0 t=1200", "reply": "OK seq=44 eta=1200",
                               "asked": {"j": CUP, "t": 1200}, "source": "llm", "at": now()}))

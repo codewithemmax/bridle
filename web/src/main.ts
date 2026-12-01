@@ -10,6 +10,8 @@ import { TopBar } from "./shell/TopBar";
 import { PermissiveBand } from "./shell/PermissiveBand";
 import { keyAction, SCREEN_LABELS, type Screen } from "./shell/keys";
 import { Scene } from "./console/Scene";
+import { Decisions } from "./console/Decisions";
+import { Gate } from "./console/Gate";
 
 const store = new TelemetryStore();
 const link = new Link(store);
@@ -26,10 +28,13 @@ const consoleView = document.createElement("div");
 consoleView.className = "console";
 const sceneCol = document.createElement("div");
 sceneCol.className = "scene-col";
-sceneCol.append(scene.el);
+const decisions = new Decisions(store);
+const gate = new Gate(store);
+sceneCol.append(scene.el, decisions.el);
 const rail = document.createElement("aside");
 rail.className = "rail";
 rail.setAttribute("aria-label", "The gate and the conversation");
+rail.append(gate.el);
 consoleView.append(sceneCol, rail);
 
 function show(s: Screen): void {
@@ -51,7 +56,7 @@ function show(s: Screen): void {
 function render(): void {
   top.render();
   band.render();
-  if (screen === "console") scene.render();
+  if (screen === "console") { scene.render(); decisions.render(); gate.render(); }
 }
 
 document.addEventListener("keydown", (e) => {

@@ -167,8 +167,12 @@ class Hub:
             log.info("gate mode %s -> %s (%s) jmax=%s miss=%s", self._last_mode, mode, why or last,
                      st.get("jmax"), st.get("miss"))
             if mode in ("HOLD", "FAULT"):
-                await self._on_chat("system", f"The arm is {'held' if mode == 'HOLD' else 'in fault'}"
-                                    + (f": {why}." if why else "."))
+                # D-52: a decision row for the event, built only from the state frame
+                await self._on_decision({
+                    "t": "decision", "seq": None, "verdict": mode, "rule": why or None,
+                    "sent": "(no command: watchdog event)",
+                    "reply": f"mode={mode} hb={st.get('hb')} jmax={st.get('jmax')} last={last}",
+                    "asked": None, "source": "event"})
         self._last_mode = mode if isinstance(mode, str) else self._last_mode
         await self.broadcast({"t": "state", **st})
 

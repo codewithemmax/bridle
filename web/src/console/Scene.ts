@@ -1,0 +1,229 @@
+/* Scene.ts: the hero (context/3 section 7). Three layers: the static room drawing, the arm
+   in three.js drawn only from state frames, and the text block. The browser never decides:
+   every pose comes from the gate's state frame and every sentence from a gate decision. */
+import * as THREE from "three";
+import roomSvg from "../assets/room.svg?raw";
+import { copyFor, RULES } from "../copy/gateSentences";
+import { icon } from "../shell/icons";
+import type { TelemetryStore } from "../store";
+import { chain, tip, toPx, type Joints } from "./geometry";
+
+const W = 1280;
+const H = 640;
+const CUP_SPOT: Joints = [-45, 20, -80, -20];   // D-39 cup pose: where the cup sits when not held
+const LINK_PX = [26, 22, 18, 14];               // drawn thickness: column, upper arm, forearm, wrist
+const JOINT_PX = [17, 14, 11];
+
+function cssColor(name: string): THREE.Color {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#000000";
+  return new THREE.Color(v);
+}
+
+class ArmView {
+  readonly canvas: HTMLCanvasElement;
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private camera = new THREE.OrthographicCamera(0, W, 0, H, -2000, 2000);   // pixel space, y down
+  private links: Array<{ fill: THREE.Mesh; edge: THREE.LineSegments }> = [];
+  private joints: Array<{ fill: THREE.Mesh; edge: THREE.LineSegments }> = [];
+  private plate: { fill: THREE.Mesh; edge: THREE.LineSegments };
+  private fillMat: THREE.MeshBasicMaterial;
+  private jointMat: THREE.MeshBasicMaterial;
+  private lineMat: THREE.LineBasicMaterial;
+  private dashMat: THREE.LineDashedMaterial;
+  private lastKey = "";
+
+  constructor() {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setSize(W, H, false);
+    this.canvas = this.renderer.domElement;
+    this.canvas.className = "scene-arm";
+    this.camera.position.set(0, 0, 1000);
+    // The y-down pixel camera mirrors the view, so flat parts would be back-face culled.
+    this.fillMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    this.jointMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    this.lineMat = new THREE.LineBasicMaterial();
+    this.dashMat = new THREE.LineDashedMaterial({ dashSize: 7, gapSize: 6 });
+    this.recolour();
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    const boxEdges = new THREE.EdgesGeometry(box);
+    const make = (geo: THREE.BufferGeometry, edges: THREE.BufferGeometry, mat: THREE.Material) => {
+      const fill = new THREE.Mesh(geo, mat);
+      const edge = new THREE.LineSegments(edges, this.lineMat);
+      this.scene.add(fill, edge);
+      return { fill, edge };
+    };
+    this.plate = make(box, boxEdges, this.fillMat);
+    for (let i = 0; i < 4; i++) this.links.push(make(box, boxEdges, this.fillMat));
+    const disc = new THREE.CircleGeometry(1, 32);
+    const ring = new THREE.EdgesGeometry(disc);
+    for (let i = 0; i < 3; i++) this.joints.push(make(disc, ring, this.jointMat));
+  }
+
+  recolour(): void {
+    this.fillMat.color = cssColor("--scene-metal");
+    this.jointMat.color = cssColor("--scene-metal-d");
+    this.lineMat.color = cssColor("--scene-metal-d");
+    this.dashMat.color = cssColor("--neutral");
+    this.lastKey = "";
+  }
+
+  /* Draw the arm at these joints. dead = Not live: dashed outline, no fill (context/3 s7). */
+  draw(j: Joints, dead: boolean): void {
+    const key = `${j.map((v) => v.toFixed(2)).join(",")}|${dead}`;
+    if (key === this.lastKey) return;                    // render on demand only
+    this.lastKey = key;
+    const pts = chain(j).map((p) => ({ ...toPx(p), d: -p.y * 100 }));
+    const place = (part: { fill: THREE.Object3D; edge: THREE.LineSegments }, a: { x: number; y: number; d: number },
+                   b: { x: number; y: number; d: number }, thick: number) => {
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      for (const o of [part.fill, part.edge]) {
+        o.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.d + b.d) / 2);
+        o.rotation.set(0, 0, Math.atan2(b.y - a.y, b.x - a.x));
+        o.scale.set(Math.max(len, 0.01), thick, thick);
+      }
+    };
+    const base = pts[0];
+    place(this.plate, { x: base.x - 40, y: base.y - 4, d: 0 }, { x: base.x + 40, y: base.y - 4, d: 0 }, 8);
+    for (let i = 0; i < 4; i++) place(this.links[i], pts[i], pts[i + 1], LINK_PX[i]);
+    for (let i = 0; i < 3; i++) {
+      const p = pts[i + 1];
+      for (const o of [this.joints[i].fill, this.joints[i].edge]) {
+        o.position.set(p.x, p.y, p.d + 50);
+        o.scale.set(JOINT_PX[i], JOINT_PX[i], 1);
+      }
+    }
+    const all = [this.plate, ...this.links, ...this.joints];
+    for (const part of all) {
+      part.fill.visible = !dead;
+      part.edge.material = dead ? this.dashMat : this.lineMat;
+      if (dead) part.edge.computeLineDistances();
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+
+export class Scene {
+  readonly el: HTMLElement;
+  private store: TelemetryStore;
+  private arm: ArmView;
+  private cup: SVGRectElement;
+  private live: HTMLElement;
+  private said: HTMLElement;
+  private request: HTMLElement;
+  private chip: HTMLElement;
+  private sentence: HTMLElement;
+  private detail: HTMLElement;
+  readonly overlay: SVGSVGElement;
+
+  constructor(store: TelemetryStore) {
+    this.store = store;
+    this.el = document.createElement("section");
+    this.el.className = "scene";
+    this.el.setAttribute("role", "img");
+
+    const room = document.createElement("div");
+    room.className = "scene-room";
+    room.innerHTML = roomSvg;
+
+    this.arm = new ArmView();
+
+    const ns = "http://www.w3.org/2000/svg";
+    this.overlay = document.createElementNS(ns, "svg");
+    this.overlay.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    this.overlay.setAttribute("class", "scene-overlay");
+    this.overlay.setAttribute("aria-hidden", "true");
+    this.cup = document.createElementNS(ns, "rect");
+    this.cup.setAttribute("width", "34");
+    this.cup.setAttribute("height", "40");
+    this.cup.setAttribute("rx", "4");
+    this.cup.setAttribute("class", "scene-cup");
+    this.overlay.append(this.cup);
+
+    const text = document.createElement("div");
+    text.className = "scene-text";
+    this.live = document.createElement("div");
+    this.live.className = "scene-live";
+    this.said = document.createElement("div");
+    this.said.className = "scene-said";
+    this.request = document.createElement("div");
+    this.request.className = "scene-request";
+    const line = document.createElement("div");
+    line.className = "scene-state";
+    this.chip = document.createElement("span");
+    this.chip.className = "chip";
+    this.sentence = document.createElement("span");
+    this.sentence.className = "scene-sentence";
+    line.append(this.chip, this.sentence);
+    this.detail = document.createElement("div");
+    this.detail.className = "scene-detail";
+    text.append(this.live, this.said, this.request, line, this.detail);
+
+    this.el.append(room, this.arm.canvas, this.overlay, text);
+  }
+
+  recolour(): void { this.arm.recolour(); }
+
+  render(): void {
+    const s = this.store;
+    const d = s.derive();
+    const c = copyFor(d.state, d.rule);
+    const f = s.frame;
+    const dead = d.state === "not_live" || d.state === "connecting";
+
+    // the arm and the cup, only from the state frame
+    if (f) {
+      this.arm.draw(f.j, dead);
+      const held = f.g > 0.5;
+      const at = toPx(tip(held ? f.j : CUP_SPOT));
+      this.cup.setAttribute("x", String(at.x - 17));
+      this.cup.setAttribute("y", String(held ? at.y - 6 : at.y - 40));
+      this.cup.classList.toggle("dead", dead);
+      this.cup.style.display = "";
+    } else {
+      this.cup.style.display = "none";
+    }
+
+    // Live from QNX
+    const age = s.frameAgeMs();
+    if (!dead && f) {
+      this.live.innerHTML = `<span class="live-mark" aria-hidden="true"></span><strong>Live from QNX</strong> ` +
+        `tick ${f.tick.toLocaleString("en-GB").replace(/,/g, " ")} · ${Math.round(age ?? 0)} ms old`;
+    } else {
+      this.live.innerHTML = `<span class="live-mark off" aria-hidden="true"></span><strong>Not live</strong> ` +
+        (f ? `last frame ${((age ?? 0) / 1000).toFixed(1)} s ago` : "no state frame yet");
+    }
+
+    // what she asked
+    const you = [...s.chats].reverse().find((m) => m.who === "you");
+    this.said.textContent = you ? `You said · ${new Date(you.at).toLocaleTimeString("en-GB")}` : "";
+    this.request.textContent = you ? `“${you.text}”` : "";
+
+    // the gate's sentence
+    this.chip.className = `chip tone-${c.tone}`;
+    this.chip.innerHTML = `${icon(c.icon, 18)}<span>${c.chip}</span>`;
+    this.sentence.textContent = c.sentence;
+    this.detail.innerHTML = this.detailLine(d.state, d.rule);
+
+    this.el.setAttribute("aria-label",
+      "A woman in a wheelchair at her kitchen table. The simulated robot arm is mounted on the table" +
+      (f && f.g > 0.5 ? " and holds her cup. " : ". ") + `${c.chip}: ${c.sentence}`);
+  }
+
+  private detailLine(state: string, rule: string | null): string {
+    const newest = this.store.decisions.find((x) => x.source !== "operator");
+    const f = this.store.frame;
+    const esc = (t: string) => t.replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[ch] as string));
+    if ((state === "refused" || state === "held" || state === "fault") && rule) {
+      const msg = state === "refused" && newest?.reply ? (newest.reply.match(/msg="([^"]*)"/)?.[1] ?? "") : (RULES[rule]?.detail ?? "");
+      return `<span class="mono">${esc(rule)}</span>${msg ? " · " + esc(msg) : ""}`;
+    }
+    if (state === "moving" && newest?.asked && f) {
+      const left = (newest.asked.t * (1 - f.frac)) / 1000;
+      return `Allowed by the gate · move ${newest.seq} · ${left.toFixed(1)} s left`;
+    }
+    if (newest && newest.verdict === "OK" && newest.seq !== null) return `Allowed by the gate · move ${newest.seq}`;
+    return "";
+  }
+}

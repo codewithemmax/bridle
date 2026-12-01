@@ -3,11 +3,13 @@
 import "./tokens.css";
 import "./style.css";
 import "./shell/shell.css";
+import "./console/console.css";
 import { TelemetryStore } from "./store";
 import { Link } from "./ws";
 import { TopBar } from "./shell/TopBar";
 import { PermissiveBand } from "./shell/PermissiveBand";
 import { keyAction, SCREEN_LABELS, type Screen } from "./shell/keys";
+import { Scene } from "./console/Scene";
 
 const store = new TelemetryStore();
 const link = new Link(store);
@@ -19,13 +21,25 @@ const top = new TopBar(store, { stop, go: (s) => show(s) });
 const band = new PermissiveBand(store, () => link.send({ t: "planner", mode: "normal" }));
 const main = document.createElement("main");
 main.className = "page";
+const scene = new Scene(store);
+const consoleView = document.createElement("div");
+consoleView.className = "console";
+const sceneCol = document.createElement("div");
+sceneCol.className = "scene-col";
+sceneCol.append(scene.el);
+const rail = document.createElement("aside");
+rail.className = "rail";
+rail.setAttribute("aria-label", "The gate and the conversation");
+consoleView.append(sceneCol, rail);
 
 function show(s: Screen): void {
   screen = s;
   history.replaceState(null, "", `#${s}`);
   top.setScreen(s);
   main.innerHTML = "";
-  if (s !== "console") {
+  if (s === "console") {
+    main.append(consoleView);
+  } else {
     const p = document.createElement("p");
     p.className = "screen-placeholder";
     p.textContent = `${SCREEN_LABELS[s]} arrives in a later unit.`;
@@ -37,6 +51,7 @@ function show(s: Screen): void {
 function render(): void {
   top.render();
   band.render();
+  if (screen === "console") scene.render();
 }
 
 document.addEventListener("keydown", (e) => {

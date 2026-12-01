@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" aria-hidden="true">
+<!-- The room and the person, from the canvas Scene board (D-48). Static: never animated,
+     never covered. The arm, cup and rein are drawn from data on top of it. -->
+    <rect x="0" y="520" width="1280" height="120" fill="var(--floor)"></rect>
+    <path d="M0 520H1280" stroke="var(--scene-base)" stroke-width="6"></path>
+    <g>
+      <rect x="1108" y="150" width="110" height="136" rx="2" fill="var(--scene-frame)"></rect>
+      <rect x="1118" y="160" width="90" height="116" fill="var(--scene-photo)"></rect>
+      <circle cx="1150" cy="206" r="14" fill="var(--scene-photo-a)"></circle><circle cx="1178" cy="214" r="12" fill="var(--scene-photo-b)"></circle>
+      <path d="M1118 276C1140 240 1170 236 1208 256V276Z" fill="var(--scene-photo-c)"></path>
+    </g>
+    <g>
+      <path d="M96 470L150 470L142 530L104 530Z" fill="var(--scene-pot)"></path>
+      <path d="M123 470C110 420 80 400 70 370C100 380 122 410 125 470M123 470C130 410 150 380 180 362C176 400 150 430 126 470M123 470C124 420 120 380 122 340C134 380 132 420 126 470" fill="var(--scene-leaf)"></path>
+    </g>
+    <g>
+      <rect x="260" y="450" width="640" height="18" rx="3" fill="var(--scene-wood)"></rect>
+      <rect x="290" y="468" width="16" height="142" fill="var(--scene-wood-d)"></rect>
+      <rect x="866" y="468" width="16" height="142" fill="var(--scene-wood-d)"></rect>
+    </g>
+    <g>
+      <circle cx="1010" cy="556" r="80" fill="none" stroke="var(--scene-chair)" stroke-width="8"></circle>
+      <path d="M1010 476V636M930 556H1090M953 499L1067 613M1067 499L953 613" stroke="var(--scene-spoke)" stroke-width="2"></path>
+      <circle cx="1010" cy="556" r="9" fill="var(--scene-chair)"></circle>
+      <circle cx="905" cy="620" r="13" fill="none" stroke="var(--scene-chair)" stroke-width="6"></circle>
+      <path d="M905 600V560H1046" fill="none" stroke="var(--scene-chair)" stroke-width="10" stroke-linejoin="round"></path>
+      <path d="M1046 504L1064 352M1064 352L1096 346" fill="none" stroke="var(--scene-chair)" stroke-width="11" stroke-linecap="round"></path>
+    </g>
+    <g>
+      <path d="M975 498L908 508L902 534L980 528Z" fill="var(--scene-wrap)"></path>
+      <path d="M908 512L900 618L924 618L930 530Z" fill="var(--scene-wrap)"></path>
+      <path d="M916 540L922 610M924 520L960 516" stroke="var(--scene-wrap-d)" stroke-width="3" fill="none"></path>
+      <ellipse cx="904" cy="624" rx="24" ry="8" fill="var(--scene-chair)"></ellipse>
+      <path d="M1030 356L985 360C968 372 964 400 968 440L972 504L1044 504L1048 420C1050 392 1046 370 1030 356Z" fill="var(--scene-top)"></path>
+      <path d="M990 368C982 400 980 430 984 446" stroke="var(--scene-top-d)" stroke-width="3" fill="none"></path>
+      <path d="M992 370L986 446" stroke="var(--scene-top)" stroke-width="26" stroke-linecap="round"></path>
+      <path d="M986 446L900 444" stroke="var(--scene-skin)" stroke-width="20" stroke-linecap="round"></path>
+      <ellipse cx="884" cy="442" rx="20" ry="10" fill="var(--scene-skin)"></ellipse>
+      <rect x="990" y="340" width="20" height="22" fill="var(--scene-skin)"></rect>
+      <ellipse cx="997" cy="316" rx="30" ry="35" fill="var(--scene-skin)"></ellipse>
+      <path d="M968 312L958 326L969 330" fill="var(--scene-skin)"></path>
+      <path d="M976 308h8" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"></path>
+      <path d="M970 336c4 3 9 3 12 0" stroke="var(--scene-skin-d)" stroke-width="2" fill="none" stroke-linecap="round"></path>
+      <path d="M966 300C962 262 1000 250 1030 262C1052 270 1060 296 1048 318C1040 330 1030 334 1024 334C1028 312 1016 296 996 294C984 293 974 296 966 300Z" fill="var(--scene-wrap)"></path>
+      <path d="M1036 262C1050 244 1072 246 1074 262C1066 268 1052 270 1040 276Z" fill="var(--scene-wrap)"></path>
+      <path d="M976 286C998 276 1024 278 1040 292M984 270C1004 262 1026 266 1042 278" stroke="var(--scene-wrap-d)" stroke-width="3" fill="none"></path>
+    </g>
+</svg>

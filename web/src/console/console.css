@@ -1,0 +1,23 @@
+/* The scene: 1280 x 640 stage, radius 12, nothing on top of the arm or the person (context/3 s2). */
+.scene {
+  position: relative; width: 1280px; height: 640px; overflow: hidden;
+  background: var(--wall); border-radius: var(--r-panel);
+}
+.scene-room, .scene-arm, .scene-overlay { position: absolute; inset: 0; width: 1280px; height: 640px; }
+.scene-room svg { display: block; }
+.scene-cup { fill: var(--scene-cup); stroke: var(--scene-metal-d); stroke-width: 1.5; }
+.scene-cup.dead { fill: none; stroke: var(--neutral); stroke-dasharray: 7 6; }
+
+.scene-text { position: absolute; left: 32px; top: 24px; right: 360px; }
+.scene-live { font-size: 1.125rem; color: var(--ink-2); }
+.scene-live strong { color: var(--rein); }
+.live-mark { display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -1px;
+  background: var(--rein); border-radius: 2px; }
+.live-mark.off { background: transparent; border: 2px dashed var(--neutral); }
+.scene-live:has(.off) strong { color: var(--neutral); }
+.scene-said { margin-top: 12px; font-size: 1rem; line-height: 1.5rem; color: var(--ink-2); }
+.scene-request { font-size: 3rem; line-height: 3.5rem; font-weight: 700; margin-top: 4px; }
+.scene-state { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
+.scene-sentence { font-size: 2rem; line-height: 2.5rem; font-weight: 700; }
+.scene-detail { margin-top: 8px; font-size: 1.125rem; color: var(--ink-2); }
+.scene-detail .mono { color: var(--refused); }

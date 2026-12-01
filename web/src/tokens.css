@@ -1,0 +1,63 @@
+/* tokens.css: the Bridle design tokens (context/3 section 3) and the scene palette from
+   the canvas Scene board. Components use these variables only; no hex in components. */
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("/fonts/AtkinsonHyperlegibleNext-latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Mono";
+  src: url("/fonts/AtkinsonHyperlegibleMono-latin.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --ground: #F6F4F0; --surface: #FFFFFF; --wall: #ECE5DA; --floor: #DED5C6;
+  --ink: #1C1A17; --ink-2: #4A4540; --rule: #DDD7CC; --rule-strong: #8A8379;
+  --rein: #1A4377; --rein-tint: #E4ECF6;
+  --allowed: #13502F; --allowed-tint: #E2EFE6;
+  --refused: #8A1C13; --refused-tint: #F7E2DF;
+  --held: #623B00; --held-tint: #F5E9D2;        /* HOLD and Permissive */
+  --neutral: #4A4641; --neutral-tint: #EBE9E5;  /* Connecting, Planning, Not live, offline */
+  --fault: #6E1D55; --fault-tint: #F3E1EC;
+  --zone-fill: var(--held-tint); --zone-line: var(--held); --zone-hatch: #C9A66B; --zone-hatch-stale: #B3AEA4;
+  --kettle: #A9B0B6;
+  --stop-red: #B3261E; --stop-yellow: #F2C200;
+  --r-control: 8px; --r-panel: 12px; --r-chip: 999px;
+  --shadow: 0 4px 16px rgba(28, 26, 23, .12);
+  --focus: 0 0 0 2px var(--ground), 0 0 0 5px var(--rein);
+
+  /* scene palette (canvas Scene board, light) */
+  --scene-base: #CFC4B2; --scene-frame: #8C7A64; --scene-photo: #F4EFE6;
+  --scene-photo-a: #C9A27A; --scene-photo-b: #8FA3A1; --scene-photo-c: #B9C4B0;
+  --scene-pot: #A0674A; --scene-leaf: #5E7A57; --scene-wood: #B98B5E; --scene-wood-d: #9C7148;
+  --scene-chair: #2F3437; --scene-spoke: #7D8286; --scene-wrap: #B5763C; --scene-wrap-d: #8E5A2B;
+  --scene-top: #3F6E73; --scene-top-d: #2C5357; --scene-skin: #6B3F28; --scene-skin-d: #4A2A19;
+  --scene-cup: #FAF8F4; --scene-metal: #E9ECEE; --scene-metal-d: #3A3F44;
+
+  --font: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --mono: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+}
+
+[data-theme="hc"] {
+  --ground: #FFFFFF; --surface: #FFFFFF; --wall: #FFFFFF; --ink: #000000; --ink-2: #1A1A1A;
+  --rule: #BDBDBD; --rule-strong: #000000; --rein: #0A3266;
+  --allowed: #0B4422; --refused: #7A0F0F; --held: #4D2E00; --neutral: #333333; --fault: #55103F;
+  /* tints become white; chips gain a 2 px border in their own colour */
+  --rein-tint: #FFFFFF; --allowed-tint: #FFFFFF; --refused-tint: #FFFFFF; --held-tint: #FFFFFF;
+  --neutral-tint: #FFFFFF; --fault-tint: #FFFFFF;
+  --floor: #EDEDED;
+  --scene-base: #000000; --scene-frame: #000000; --scene-photo: #FFFFFF;
+  --scene-photo-a: #555555; --scene-photo-b: #888888; --scene-photo-c: #BBBBBB;
+  --scene-pot: #5A3A2A; --scene-leaf: #2E4A2C; --scene-wood: #6B4A2E; --scene-wood-d: #3D2A18;
+  --scene-chair: #000000; --scene-spoke: #555555; --scene-wrap: #8E5A2B; --scene-wrap-d: #4D2E10;
+  --scene-top: #2C5357; --scene-top-d: #12292B; --scene-skin: #5E3622; --scene-skin-d: #2A160C;
+  --scene-cup: #FFFFFF; --scene-metal: #FFFFFF; --scene-metal-d: #000000;
+}
+
+@media (prefers-contrast: more) {
+  :root:not([data-theme="standard"]) { color-scheme: light; }
+}

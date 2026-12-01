@@ -40,7 +40,7 @@ fi
 # 3. Web tests (G7)
 if [ -f web/package.json ]; then
     echo "== bun test"
-    (cd web && bun test)
+    (cd web && bun run test)
     ran=$((ran + 1))
 else
     echo "SKIPPED bun test (web/package.json not created yet)"

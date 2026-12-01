@@ -51,3 +51,6 @@ Thumbs.db
 output/
 *.img
 *.log
+
+# Web (generated from limits.h and attacks.yaml; never hand-edit)
+web/src/generated/

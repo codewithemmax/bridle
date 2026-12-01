@@ -1,0 +1,10 @@
+/* Base styles. Sizes and colours come from tokens.css (context/3 sections 2 and 3). */
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: 100%; }
+body {
+  margin: 0; background: var(--ground); color: var(--ink);
+  font-family: var(--font); font-size: 1.125rem; line-height: 1.75rem;   /* body 18/28 */
+  font-variant-numeric: tabular-nums;
+}
+:focus-visible { outline: none; box-shadow: var(--focus); }
+.mono { font-family: var(--mono); }

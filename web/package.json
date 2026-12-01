@@ -1,0 +1,22 @@
+{
+  "name": "bridle-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "gen": "../host/.venv/bin/python ../tools/gen_web_data.py",
+    "dev": "bun run gen && vite",
+    "build": "bun run gen && tsc && vite build",
+    "preview": "vite preview",
+    "test": "bun run gen && bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "@types/three": "^0.187.0",
+    "typescript": "~5.8.3",
+    "vite": "^7.1.2"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  }
+}

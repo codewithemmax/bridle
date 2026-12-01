@@ -188,7 +188,7 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | OQ-4 | Keep 50 °C, 10 cm, 500 ms as the hazard limits? | T-6.4 | Keep, marked placeholder |
 | OQ-5 | Show an armwatch brake (R-MON-01) as Fault? | T-6.2 | Fault |
 | OQ-6 | Add P1 power-on self-test and P2 two-path Stop (context/2 section 12)? | none yet | P1 yes if ahead on Tue 8 Dec; P2 later |
-| OQ-7 | Which Claude model IDs for rehearsal and for recording? | T-3.5 | A fast model for rehearsal, a stronger one for recording |
+| OQ-7 | Which Claude model IDs for rehearsal and for recording? | T-3.5 | Answered: claude-opus-5-5 for both, effort low (D-42) |
 | OQ-8 | May the room and person SVG be extracted from the canvas HTML in docs/design/? | T-4.4 | Yes, extract and keep as web/src/assets/room.svg |
 
 ## 7. Decisions log
@@ -236,6 +236,9 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-12-01 | D-39 | Scene poses in host/bridle_host/scene.py: rest -90,30,-60,0; cup -45,20,-80,-20; plate 45,20,-80,-20; your_hand at the near-you zone edge (about 0.46 m from her head, hand height), solved and FK-checked when built. | Owner (U-06 Q1) |
 | 2026-12-01 | D-40 | Quick actions: Bring my cup = cup, grip 8 N, your_hand, hold; Put it back = cup, release, rest; Arm to rest = release, rest; Stop this move = STOP. Move time = fastest the speed rules allow + 20%. The host waits for frac=1.00 before the next step. | Owner (U-06 Q2) |
 | 2026-12-01 | D-41 | WebSocket schema as written in context/2 section 4 (state, decision, chat, boot, link; say, quick, estop, resume, planner). The host never sends RESUME on its own. | Owner (U-06 Q3) |
+| 2026-12-01 | D-42 | Planner model (closes OQ-7): claude-opus-5-5 for rehearsal and recording, effort "low", tool_choice auto with strict tool schemas (forced tool choice is a 400 on this model). Server-side refusal fallback on (fallbacks "default", beta server-side-fallback-2026-07-01). | Owner (U-07 Q1) |
+| 2026-12-01 | D-43 | The host attack runner runs only planner and raw cases (J, T, R). Fault cases F01 to F03 run from operator tooling over ssh (scripts and tests/test_attacks_live.py); the Red Team panel shows their last recorded result with its time. The host never gets root on QNX. | Owner (U-07 Q2) |
+| 2026-12-01 | D-44 | Claude cost controls: automated tests use a fake client ($0); the host prices every response's usage and turns the planner offline once BRIDLE_LLM_BUDGET_USD (default 2.00 per host run) is spent; at most 6 Claude calls per request and 3 refusals before asking; effort low; prompt caching on the fixed system prompt and tools; live checks run once each and report their cost. Owner also advised to set a Console spend limit. | Owner (U-07, "manage the dollars used when testing") |
 
 ## 8. Change log (append one row per completed task)
 

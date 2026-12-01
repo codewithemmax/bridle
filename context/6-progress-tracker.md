@@ -14,7 +14,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 | Field | Value |
 |---|---|
 | Today | Tue 1 Dec 2026 |
-| Phase | U-06 host bridge and mock planner done on feat/u06-host (T-3.1 to T-3.4, T-3.8), waiting for owner OK to merge. Next: U-08 web shell (M1 needs the browser arm); U-07 Claude planner needs the .env key. |
+| Phase | U-06 (feat/u06-host) and U-07 (feat/u07-claude, stacked) done, waiting for owner OK to merge. Next: U-08 web shell (M1 needs the browser arm). T-0.12 VM stalls: living with it per D-47. |
 | Next milestone | M1, Thu 3 Dec 23:59: `echo MOVE ... > /dev/arm/cmd` in the QNX shell moves the browser arm |
 | Days left | 14 working days to internal submit |
 | Open blockers | None |
@@ -45,7 +45,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
   - [ ] Web Speech API in Chrome/Edge (owner)
   - Image users: root, qnxuser 1000, user1 to user6 1001 to 1006 (for T-2.3 numeric IDs).
 
-- [!] T-0.12 VM timing stalls: the QEMU guest stalls every few seconds (3 to 8 tick overruns per 30 s idle, some 0.4 to 1 s long, worst jmax 1.05 s), with or without gate.log writes and with or without Claude calls. Each stall over 300 ms holds the arm (R-WDG-01 or R-DL-01), correctly. Suspect: QEMU under WSL2 under Hyper-V (nested virtualisation). Needs an owner decision on how to tackle it.
+- [!] T-0.12 VM timing stalls. Time box (D-47) findings, 1 Dec: the guest stalls intermittently; at times WSL itself freezes too (595 and 460 ms seen in one 30 s window), so the cause is below WSL (Windows / Hyper-V), not QEMU flags. Not caused by gate.log writes (more stalls without them) or by Claude calls. Raising Windows' minimum processor state to 100% on mains changed nothing (16 vs 17 overruns per 60 s; setting restored to 5%). Calm periods show 0 stalls over 25 ms in 2 minutes. WSL memory is fine (1 of 3 GB); Windows has 1.5 of 8 GB free. Per D-47: live with it (Resume when held, re-record shots). Before recording: plug in, close other apps, pause Windows Update and heavy background tasks.
 ### Epic 1: Gate core (validate.c, armgate, armsim)
 - [x] T-1.1 limits.h, rules.h, proto.h
 - [x] T-1.2 tests/harness/vcheck.c, pytest scaffold, attacks.yaml skeleton

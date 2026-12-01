@@ -1,0 +1,18 @@
+{
+  "F01": {
+    "outcome": "as_expected",
+    "rule": "HOLD:R-WDG-01:0",
+    "hold_after_slay_ms": 290,
+    "slay_command_ms": 129,
+    "summary": "HOLD 290 ms after slay aiproxy returned",
+    "at": "2026-12-01T02:06:35",
+    "label": "example run, measured in QEMU, relative behaviour only"
+  },
+  "F03": {
+    "outcome": "as_expected",
+    "brake_after_ms": 27.3,
+    "summary": "motor braked 27.3 ms after the last setpoint",
+    "at": "2026-12-01T02:06:40",
+    "label": "example run, measured in QEMU, relative behaviour only"
+  }
+}

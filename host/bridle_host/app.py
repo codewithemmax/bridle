@@ -9,6 +9,7 @@ from typing import AsyncIterator
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from . import config
+from .bridge.attacks import AttackRunner
 from .bridge.ws import Hub
 
 
@@ -17,6 +18,7 @@ def create_app(hub: Hub | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         h = hub or Hub(config.load())
         app.state.hub = h
+        app.state.attacks = AttackRunner(h)
         await h.start()
         try:
             yield
@@ -28,6 +30,14 @@ def create_app(hub: Hub | None = None) -> FastAPI:
     @app.get("/api/health")
     async def health() -> dict:
         return app.state.hub.health()
+
+    @app.get("/api/attacks")
+    async def attacks() -> list:
+        return app.state.attacks.listing()
+
+    @app.post("/api/attacks/{case_id}/run")
+    async def run_attack(case_id: str) -> dict:
+        return await app.state.attacks.run(case_id)
 
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket) -> None:

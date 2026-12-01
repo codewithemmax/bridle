@@ -28,6 +28,9 @@ class FakeLink:
     async def templated(self, template: str):
         return await self._ok(template)
 
+    async def raw(self, line: str):
+        return await self._ok(line)
+
     async def _ok(self, line: str):
         self.lines.append(line)
         if line.startswith("MOVE"):

@@ -55,6 +55,7 @@ class Hub:
         self.boot: deque[str] = deque(maxlen=BOOT_KEEP)
         self.chats: deque[dict[str, Any]] = deque(maxlen=CHAT_KEEP)
         self.decisions: deque[dict[str, Any]] = deque(maxlen=DECISIONS_KEEP)
+        self.decisions_all: list[dict[str, Any]] = []   # this run's history, for the attack runner
         self._plan: asyncio.Task[None] | None = None
         self._poller: asyncio.Task[None] | None = None
         self._last_link: dict[str, Any] | None = None
@@ -176,6 +177,7 @@ class Hub:
 
     async def _on_decision(self, d: dict[str, object]) -> None:
         self.decisions.append(d)
+        self.decisions_all.append(d)
         await self.broadcast(d)
 
     async def _on_chat(self, who: str, text: str) -> None:

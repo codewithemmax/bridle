@@ -1,0 +1,9 @@
+# Host app dependencies (context/4 section 5). Install: host/.venv/bin/pip install -r host/requirements.txt
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+anthropic==2.15.0
+pyyaml==6.0.4
+python-dotenv==1.2.4
+pytest==9.2.0
+httpx==0.29.0
+pytest-asyncio==1.5.0

@@ -67,7 +67,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 - [x] T-2.5 pidin shot: armgate tick thread at 70, user gate
 
 ### Epic 3: Host app (Python)
-- [ ] T-3.1 config.py, .env loading, qnx_link.py (aiproxy and paneld TCP with timeouts)
+- [x] T-3.1 config.py, .env loading, qnx_link.py (aiproxy and paneld TCP with timeouts)
 - [ ] T-3.2 Heartbeat task (100 ms), independent of planning
 - [ ] T-3.3 WebSocket bridge: state, decision, chat, boot, trace; Stop and Resume to paneld
 - [ ] T-3.4 Mock planner covering quick actions and every attacks.yaml case
@@ -272,3 +272,4 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | T-2.3 | Claude Code | scripts/vm-users.sh, scripts/deploy.sh, src/common/users.h, privdrop.h, src/armgate/resmgr.c, src/armsim/resmgr.c | vm-users.sh idempotent (second run adds nothing); ls -l: admin operator 0600, cmd gate:planner 0660, state gate 0444, /dev/motor gate 0600, /dev/motor/state motor 0444; pidin: armgate uid 2001 tick 70f, armsim uid 2002 brake 72f, paneld 2004 at 15, aiproxy 2003 at 10; first drop capped both at 63f, fixed by keeping PROCMGR_AID_PRIORITY (all other abilities denied and locked); end to end RESUME, MOVE, ESTOP with no root process |
 | 2026-11-30 | T-2.4 | Claude Code | scripts/sandbox.sh | scripts/sandbox.sh exit 0, 8 of 8 PASS: as planner (uid 2003) open /dev/motor and write /dev/arm/admin Permission denied, slay armgate/armsim leave them running, kill -9 armgate Operation not permitted; controls: planner writes cmd and reads state, operator ESTOP OK. A first kill check passed for the wrong reason (kill is a shell builtin); fixed to require 'not permitted' |
 | 2026-11-30 | T-2.5 | Claude Code | docs/evidence/u05-processes-and-sandbox.txt | captured: armgate tick 70f uid 2001 (gate), armsim brake 72f uid 2002 (motor), aiproxy 10r uid 2003, paneld 15r uid 2004, device owners, sandbox 8 of 8 PASS; labelled example run, QEMU |
+| 2026-11-30 | T-3.1 | Claude Code | host/requirements.txt, host/bridle_host/__init__.py, config.py, bridge/qnx_link.py, host/tests/conftest.py, test_qnx_link.py | G6 12 passed (parsing, clock-seeded seq survives a restart, 60 concurrent HB and MOVE arrive in strict seq order, 1 s timeout, Down when nothing listens, paneld ST/BOOT/admin); live against the VM: HB OK with seq 2885764701, refusals parsed with rule, msg and fields, ESTOP via paneld OK, 13 state frames in 0.5 s |

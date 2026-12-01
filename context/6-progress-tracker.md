@@ -14,7 +14,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 | Field | Value |
 |---|---|
 | Today | Tue 1 Dec 2026 |
-| Phase | U-06 (feat/u06-host) and U-07 (feat/u07-claude, stacked) done, waiting for owner OK to merge. Next: U-08 web shell (M1 needs the browser arm). T-0.12 VM stalls: living with it per D-47. |
+| Phase | U-08 web shell, scene and rein done on feat/u08-web (T-4.1 to T-4.5), waiting for owner OK to merge. M1 (QNX moves the browser arm) works end to end. Next: U-09 console complete. |
 | Next milestone | M1, Thu 3 Dec 23:59: `echo MOVE ... > /dev/arm/cmd` in the QNX shell moves the browser arm |
 | Days left | 14 working days to internal submit |
 | Open blockers | None |

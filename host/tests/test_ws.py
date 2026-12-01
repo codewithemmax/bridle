@@ -13,7 +13,7 @@ from bridle_host.bridge.ws import Hub
 from bridle_host.config import Config
 from bridle_host.planner import scene
 
-CFG = Config(planner="mock", llm_key="", llm_model="", qnx_host="x", aiproxy_port=1,
+CFG = Config(planner="mock", llm_key="", llm_model="", llm_budget_usd=2.0, qnx_host="x", aiproxy_port=1,
              paneld_port=2, host_port=0)
 
 
@@ -181,7 +181,7 @@ def test_health_all_four_checks_pass_with_mock_planner() -> None:
 def test_health_reports_a_silent_gate_and_a_missing_key() -> None:
     link = FakeLink()
     link.connected = True
-    cfg = Config(planner="claude", llm_key="", llm_model="", qnx_host="x", aiproxy_port=1,
+    cfg = Config(planner="claude", llm_key="", llm_model="", llm_budget_usd=2.0, qnx_host="x", aiproxy_port=1,
                  paneld_port=2, host_port=0)
     hub = Hub(cfg, aiproxy=link, paneld=FakePaneld(link), heartbeat=False)  # type: ignore[arg-type]
     with TestClient(create_app(hub)) as tc:

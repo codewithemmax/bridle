@@ -45,6 +45,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
   - [ ] Web Speech API in Chrome/Edge (owner)
   - Image users: root, qnxuser 1000, user1 to user6 1001 to 1006 (for T-2.3 numeric IDs).
 
+- [!] T-0.12 VM timing stalls: the QEMU guest stalls every few seconds (3 to 8 tick overruns per 30 s idle, some 0.4 to 1 s long, worst jmax 1.05 s), with or without gate.log writes and with or without Claude calls. Each stall over 300 ms holds the arm (R-WDG-01 or R-DL-01), correctly. Suspect: QEMU under WSL2 under Hyper-V (nested virtualisation). Needs an owner decision on how to tackle it.
 ### Epic 1: Gate core (validate.c, armgate, armsim)
 - [x] T-1.1 limits.h, rules.h, proto.h
 - [x] T-1.2 tests/harness/vcheck.c, pytest scaffold, attacks.yaml skeleton
@@ -71,7 +72,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 - [x] T-3.2 Heartbeat task (100 ms), independent of planning
 - [x] T-3.3 WebSocket bridge: state, decision, chat, boot, trace; Stop and Resume to paneld
 - [x] T-3.4 Mock planner covering quick actions and every attacks.yaml case
-- [ ] T-3.5 Claude planner: tools, prompts, tool results with is_error, replan max 3, then ask
+- [x] T-3.5 Claude planner: tools, prompts, tool results with is_error, replan max 3, then ask
 - [x] T-3.6 IK (ik.py) and tests
 - [ ] T-3.7 Attack runner API and live test file
 - [x] T-3.8 /api/health for Connect
@@ -239,6 +240,7 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-12-01 | D-42 | Planner model (closes OQ-7): claude-opus-5-5 for rehearsal and recording, effort "low", tool_choice auto with strict tool schemas (forced tool choice is a 400 on this model). Server-side refusal fallback on (fallbacks "default", beta server-side-fallback-2026-07-01). | Owner (U-07 Q1) |
 | 2026-12-01 | D-43 | The host attack runner runs only planner and raw cases (J, T, R). Fault cases F01 to F03 run from operator tooling over ssh (scripts and tests/test_attacks_live.py); the Red Team panel shows their last recorded result with its time. The host never gets root on QNX. | Owner (U-07 Q2) |
 | 2026-12-01 | D-44 | Claude cost controls: automated tests use a fake client ($0); the host prices every response's usage and turns the planner offline once BRIDLE_LLM_BUDGET_USD (default 2.00 per host run) is spent; at most 6 Claude calls per request and 3 refusals before asking; effort low; prompt caching on the fixed system prompt and tools; live checks run once each and report their cost. Owner also advised to set a Console spend limit. | Owner (U-07, "manage the dollars used when testing") |
+| 2026-12-01 | D-45 | Claude calls run on the synchronous SDK client in a worker thread (asyncio.to_thread), cost metered in the worker. Measured: on the event loop the async client froze the loop up to 1022 ms (first call) and 187-269 ms later, which missed the 300 ms heartbeat and held the arm (R-WDG-01, seen live as a 344 ms HB gap in gate.log); in a thread the worst freeze was 21 ms and the worst HB gap 160 ms (example run). | Agent, measured |
 
 ## 8. Change log (append one row per completed task)
 
@@ -281,3 +283,4 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | T-3.3 | Claude Code | host/bridle_host/bridge/ws.py, host/bridle_host/app.py, host/tests/test_ws.py | G6 48 host tests (6 WebSocket: catch-up, 30 Hz state, quick plan decisions, ESTOP/RESUME only to paneld, say, planner switch, one plan at a time); live with uvicorn + VM: link qnx true, RESUME, Bring my cup 3 decisions OK, arm at your_hand ARMED with 8 N, 99 state frames in 3.3 s = 30 Hz; host app SIGKILL -> gate HOLD after 260 ms (example run, QEMU). Found and fixed on the way: last= overwritten by HB, armsim brake clock race, mock prompt clash |
 | 2026-11-30 | T-3.8 | Claude Code | host/bridle_host/bridge/ws.py (health), host/bridle_host/app.py, host/tests/test_ws.py | G6 50 passed (four checks with labels from context/3, missing key gives 'Add BRIDLE_LLM_KEY to .env', key never in the body); live: all four PASS; slay armgate -> gate and data FAIL within 1.5 s with fixes; redeploy armgate -> all PASS again without restarting the host app |
 | 2026-11-30 | T-3.6 | Claude Code | host/bridle_host/planner/ik.py, host/tests/test_ik.py | G6 9 passed: IK reproduces all four D-39 poses and 135 swept poses to 1e-6 deg (elbow-down branch is unique); refuses out-of-reach points and answers past a joint limit. $0, no API calls |
+| 2026-11-30 | T-3.5 | Claude Code | host/bridle_host/planner/claude.py, cost.py, tools.py, prompts.py, replan.py; bridge/ws.py; config.py; .env.example; host/tests/test_claude.py | G6 69 host tests ($0, fake client + real validate.c): request shape per D-42, no operator tools, Bring me my cup, T02 refusal then slower replan, 3 refusals then ask, J02 label reaches Claude, budget stop, 6-call cap, safety refusal. Live (claude-opus-5-5): Lagos round trip 0.6 s; Bring me my cup: cup t=2000, grip 8 N, hand t=3000, all OK, $0.0069; T02: R-VEL-01 at t=500 then OK at the gate's min_t 1000 (and again 1000 -> 1200 for the hand), $0.0142. Found and fixed: the async SDK client froze the event loop up to 1 s and missed heartbeats (D-45). Live holds that remain come from VM stalls (T-0.12) |

@@ -10,11 +10,16 @@ from collections import deque
 from typing import Any, Protocol
 
 from ..config import Config
+import logging
 from ..planner.actions import Runner, decision
+from ..planner.claude import ClaudePlanner
+from ..planner.cost import CostMeter
 from ..planner.mock import MockPlanner
 from ..planner.quick import QUICK_IDS, run_quick
 from .heartbeat import Heartbeat
 from .qnx_link import AiproxyLink, PaneldLink, Result
+
+log = logging.getLogger("bridle.hub")
 
 BOOT_KEEP = 50
 CHAT_KEEP = 50
@@ -29,7 +34,8 @@ class Socket(Protocol):
 
 class Hub:
     def __init__(self, cfg: Config, aiproxy: AiproxyLink | None = None,
-                 paneld: PaneldLink | None = None, heartbeat: bool = True) -> None:
+                 paneld: PaneldLink | None = None, heartbeat: bool = True,
+                 llm_client: Any | None = None) -> None:
         self.cfg = cfg
         self.aiproxy = aiproxy or AiproxyLink(cfg.qnx_host, cfg.aiproxy_port)
         self.paneld = paneld or PaneldLink(cfg.qnx_host, cfg.paneld_port)
@@ -38,7 +44,12 @@ class Hub:
         self.heartbeat = Heartbeat(self.aiproxy) if heartbeat else None
         self.runner = Runner(self.aiproxy, lambda: self.paneld.last_state,
                              self._on_decision, self._on_chat)
-        self.planner = MockPlanner(self.runner)
+        self.meter = CostMeter(cfg.llm_budget_usd)
+        self.mock = MockPlanner(self.runner)
+        self.claude: ClaudePlanner | None = None
+        if cfg.planner == "claude" and cfg.llm_key and cfg.llm_model:
+            self.claude = ClaudePlanner(self.runner, cfg, self.meter, client=llm_client)
+        self.planner: MockPlanner | ClaudePlanner = self.claude or self.mock
         self.permissive = False
         self.clients: set[Socket] = set()
         self.boot: deque[str] = deque(maxlen=BOOT_KEEP)
@@ -47,6 +58,7 @@ class Hub:
         self._plan: asyncio.Task[None] | None = None
         self._poller: asyncio.Task[None] | None = None
         self._last_link: dict[str, Any] | None = None
+        self._last_mode: str | None = None
 
     # -------------------------------------------------------------- lifecycle
 
@@ -73,7 +85,9 @@ class Hub:
     def planner_status(self) -> str:
         if self.cfg.planner == "mock":
             return "mock"
-        return "offline"  # the Claude planner arrives in U-07; quick actions still work
+        if self.claude is None or self.claude.offline_reason or self.meter.exhausted:
+            return "offline"   # quick actions and Stop still work
+        return "claude"
 
     def link(self) -> dict[str, Any]:
         age = self.paneld.state_age_s()
@@ -91,12 +105,17 @@ class Hub:
         vm_ok = self.aiproxy.connected or self.paneld.connected
         gate_ok = hb_age is not None and hb_age < FRESH_S and mode != "FAULT"
         data_ok = st_age is not None and st_age < FRESH_S
+        spent = f"${self.meter.spent_usd:.2f} of ${self.meter.budget_usd:.2f} spent this run"
         if self.cfg.planner == "mock":
             planner = (True, "Offline planner (mock). No key needed.", None)
-        elif self.cfg.llm_key and self.cfg.llm_model:
-            planner = (False, "Claude is set up; the Claude planner arrives in U-07.", None)
-        else:
+        elif self.claude is None:
             planner = (False, "No Claude key or model set.", "Add BRIDLE_LLM_KEY to .env")
+        elif self.planner_status == "offline":
+            reason = self.claude.offline_reason or "the planner budget is spent."
+            planner = (False, f"Claude is offline: {reason} ({spent})",
+                       "Raise BRIDLE_LLM_BUDGET_USD or restart the host app")
+        else:
+            planner = (True, f"{self.cfg.llm_model}, {spent}", None)
         checks = [
             {"id": "vm", "label": "QNX virtual machine", "ok": vm_ok,
              "detail": "aiproxy and paneld reachable" if vm_ok else "nothing answers on 7001 or 7002",
@@ -115,7 +134,8 @@ class Hub:
             {"id": "planner", "label": "Claude the planner", "ok": planner[0], "detail": planner[1],
              "fix": planner[2]},
         ]
-        return {"checks": checks, "all_ok": all(c["ok"] for c in checks)}
+        return {"checks": checks, "all_ok": all(c["ok"] for c in checks),
+                "llm_spend": self.meter.summary()}
 
     async def _poll_link(self) -> None:
         while True:
@@ -138,6 +158,16 @@ class Hub:
             self.clients.discard(ws)
 
     async def _on_state(self, st: dict[str, object]) -> None:
+        mode = st.get("mode")
+        if mode != self._last_mode and self._last_mode is not None:
+            last = str(st.get("last", ""))
+            why = last.split(":")[1] if last.startswith(("HOLD:", "FAULT:")) else ""
+            log.info("gate mode %s -> %s (%s) jmax=%s miss=%s", self._last_mode, mode, why or last,
+                     st.get("jmax"), st.get("miss"))
+            if mode in ("HOLD", "FAULT"):
+                await self._on_chat("system", f"The arm is {'held' if mode == 'HOLD' else 'in fault'}"
+                                    + (f": {why}." if why else "."))
+        self._last_mode = mode if isinstance(mode, str) else self._last_mode
         await self.broadcast({"t": "state", **st})
 
     async def _on_boot(self, line: str) -> None:

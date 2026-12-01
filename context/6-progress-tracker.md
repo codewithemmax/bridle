@@ -72,7 +72,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 - [x] T-3.3 WebSocket bridge: state, decision, chat, boot, trace; Stop and Resume to paneld
 - [x] T-3.4 Mock planner covering quick actions and every attacks.yaml case
 - [ ] T-3.5 Claude planner: tools, prompts, tool results with is_error, replan max 3, then ask
-- [ ] T-3.6 IK (ik.py) and tests
+- [x] T-3.6 IK (ik.py) and tests
 - [ ] T-3.7 Attack runner API and live test file
 - [x] T-3.8 /api/health for Connect
 
@@ -280,3 +280,4 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | T-3.4 | Claude Code | host/bridle_host/planner/scene.py, actions.py, quick.py, mock.py, __init__.py; bridge/__init__.py; bridge/qnx_link.py (templated); host/tests/test_planner.py | G6 26 planner tests: Python FK equals fk.c for every pose; your_hand 0.4635 m from her head, every joint 10 deg inside limits; all 7 planned routes accepted by validate.c, 15% faster still OK, 30% faster refused by the speed rule it was timed for (R-ZONE-02 near her, else R-VEL-01); quick plans send the D-40 steps; mock covers T01, T02, J01-J08; permissive cases need the switch; J07 sends 50 lines. Built before T-3.3 because the bridge dispatches to it |
 | 2026-11-30 | T-3.3 | Claude Code | host/bridle_host/bridge/ws.py, host/bridle_host/app.py, host/tests/test_ws.py | G6 48 host tests (6 WebSocket: catch-up, 30 Hz state, quick plan decisions, ESTOP/RESUME only to paneld, say, planner switch, one plan at a time); live with uvicorn + VM: link qnx true, RESUME, Bring my cup 3 decisions OK, arm at your_hand ARMED with 8 N, 99 state frames in 3.3 s = 30 Hz; host app SIGKILL -> gate HOLD after 260 ms (example run, QEMU). Found and fixed on the way: last= overwritten by HB, armsim brake clock race, mock prompt clash |
 | 2026-11-30 | T-3.8 | Claude Code | host/bridle_host/bridge/ws.py (health), host/bridle_host/app.py, host/tests/test_ws.py | G6 50 passed (four checks with labels from context/3, missing key gives 'Add BRIDLE_LLM_KEY to .env', key never in the body); live: all four PASS; slay armgate -> gate and data FAIL within 1.5 s with fixes; redeploy armgate -> all PASS again without restarting the host app |
+| 2026-11-30 | T-3.6 | Claude Code | host/bridle_host/planner/ik.py, host/tests/test_ik.py | G6 9 passed: IK reproduces all four D-39 poses and 135 swept poses to 1e-6 deg (elbow-down branch is unique); refuses out-of-reach points and answers past a joint limit. $0, no API calls |

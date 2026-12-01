@@ -82,6 +82,41 @@ class Hub:
         return {"t": "link", "qnx": qnx, "planner": self.planner_status,
                 "permissive": self.permissive}
 
+    def health(self) -> dict[str, Any]:
+        """The Connect screen's four live checks (context/3 section 8). Never the key."""
+        hb_age = self.heartbeat.status.age_s() if self.heartbeat else None
+        st_age = self.paneld.state_age_s()
+        st = self.paneld.last_state or {}
+        mode = st.get("mode")
+        vm_ok = self.aiproxy.connected or self.paneld.connected
+        gate_ok = hb_age is not None and hb_age < FRESH_S and mode != "FAULT"
+        data_ok = st_age is not None and st_age < FRESH_S
+        if self.cfg.planner == "mock":
+            planner = (True, "Offline planner (mock). No key needed.", None)
+        elif self.cfg.llm_key and self.cfg.llm_model:
+            planner = (False, "Claude is set up; the Claude planner arrives in U-07.", None)
+        else:
+            planner = (False, "No Claude key or model set.", "Add BRIDLE_LLM_KEY to .env")
+        checks = [
+            {"id": "vm", "label": "QNX virtual machine", "ok": vm_ok,
+             "detail": "aiproxy and paneld reachable" if vm_ok else "nothing answers on 7001 or 7002",
+             "fix": None if vm_ok else "Start it with scripts/run.sh"},
+            {"id": "gate", "label": "Safety gate (armgate)", "ok": gate_ok,
+             "detail": (f"answering heartbeats, mode {mode}" if gate_ok else
+                        "motor fault: nothing will move" if mode == "FAULT" else
+                        "not answering heartbeats"),
+             "fix": None if gate_ok else "Restart it with scripts/deploy.sh armsim armgate"},
+            {"id": "data", "label": "Live arm data", "ok": data_ok,
+             "detail": (f"state {st_age * 1000:.0f} ms old, tick {st.get('tick')}" if data_ok and st_age is not None
+                        else "no state frame for over 1 s"),
+             "fix": (None if data_ok else
+                     "Comes back when the safety gate runs" if not gate_ok else
+                     "Check paneld: scripts/deploy.sh paneld")},
+            {"id": "planner", "label": "Claude the planner", "ok": planner[0], "detail": planner[1],
+             "fix": planner[2]},
+        ]
+        return {"checks": checks, "all_ok": all(c["ok"] for c in checks)}
+
     async def _poll_link(self) -> None:
         while True:
             now = self.link()

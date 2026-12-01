@@ -158,3 +158,37 @@ def test_one_plan_at_a_time() -> None:
         got = collect(ws, lambda m, g: m["t"] == "chat" and m["text"].startswith("Here it is"))
         assert any(m["t"] == "chat" and "Still busy" in m["text"] for m in got)
         assert len(link.lines) == 3   # the second plan never started
+
+
+# ------------------------------------------------------------------ /api/health
+
+from types import SimpleNamespace  # noqa: E402
+
+
+def test_health_all_four_checks_pass_with_mock_planner() -> None:
+    tc, link, pan = client()
+    link.connected = True
+    with tc:
+        tc.app.state.hub.heartbeat = SimpleNamespace(status=SimpleNamespace(age_s=lambda: 0.05),
+                                                     stop=lambda: asyncio.sleep(0))
+        body = tc.get("/api/health").json()
+    assert [c["id"] for c in body["checks"]] == ["vm", "gate", "data", "planner"]
+    assert [c["label"] for c in body["checks"]] == ["QNX virtual machine", "Safety gate (armgate)",
+                                                    "Live arm data", "Claude the planner"]
+    assert body["all_ok"] is True
+
+
+def test_health_reports_a_silent_gate_and_a_missing_key() -> None:
+    link = FakeLink()
+    link.connected = True
+    cfg = Config(planner="claude", llm_key="", llm_model="", qnx_host="x", aiproxy_port=1,
+                 paneld_port=2, host_port=0)
+    hub = Hub(cfg, aiproxy=link, paneld=FakePaneld(link), heartbeat=False)  # type: ignore[arg-type]
+    with TestClient(create_app(hub)) as tc:
+        body = tc.get("/api/health").json()
+    checks = {c["id"]: c for c in body["checks"]}
+    assert checks["gate"]["ok"] is False and checks["gate"]["fix"]
+    assert checks["planner"]["ok"] is False
+    assert checks["planner"]["fix"] == "Add BRIDLE_LLM_KEY to .env"
+    assert body["all_ok"] is False
+    assert "llm_key" not in str(body)

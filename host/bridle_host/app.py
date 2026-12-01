@@ -25,6 +25,10 @@ def create_app(hub: Hub | None = None) -> FastAPI:
 
     app = FastAPI(title="Bridle host", lifespan=lifespan)
 
+    @app.get("/api/health")
+    async def health() -> dict:
+        return app.state.hub.health()
+
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket) -> None:
         h: Hub = app.state.hub

@@ -8,3 +8,4 @@ body {
 }
 :focus-visible { outline: none; box-shadow: var(--focus); }
 .mono { font-family: var(--mono); }
+[hidden] { display: none !important; }   /* components toggle visibility with el.hidden */

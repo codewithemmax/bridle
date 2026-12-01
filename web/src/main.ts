@@ -1,5 +1,55 @@
+/* main.ts: wires the store, the WebSocket link and the shell. Screens other than the
+   console arrive in U-09 and U-10. */
 import "./tokens.css";
 import "./style.css";
+import "./shell/shell.css";
+import { TelemetryStore } from "./store";
+import { Link } from "./ws";
+import { TopBar } from "./shell/TopBar";
+import { PermissiveBand } from "./shell/PermissiveBand";
+import { keyAction, SCREEN_LABELS, type Screen } from "./shell/keys";
 
-const app = document.querySelector<HTMLDivElement>("#app");
-if (app) app.textContent = "Bridle";
+const store = new TelemetryStore();
+const link = new Link(store);
+
+const stop = () => { link.send({ t: "estop" }); };
+let screen: Screen = (location.hash.slice(1) as Screen) in SCREEN_LABELS ? (location.hash.slice(1) as Screen) : "console";
+
+const top = new TopBar(store, { stop, go: (s) => show(s) });
+const band = new PermissiveBand(store, () => link.send({ t: "planner", mode: "normal" }));
+const main = document.createElement("main");
+main.className = "page";
+
+function show(s: Screen): void {
+  screen = s;
+  history.replaceState(null, "", `#${s}`);
+  top.setScreen(s);
+  main.innerHTML = "";
+  if (s !== "console") {
+    const p = document.createElement("p");
+    p.className = "screen-placeholder";
+    p.textContent = `${SCREEN_LABELS[s]} arrives in a later unit.`;
+    main.append(p);
+  }
+  render();
+}
+
+function render(): void {
+  top.render();
+  band.render();
+}
+
+document.addEventListener("keydown", (e) => {
+  const t = e.target as HTMLElement | null;
+  const typing = !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+  const a = keyAction(e.key, typing);
+  if (!a) return;
+  e.preventDefault();
+  if (a.kind === "stop") stop();
+  else show(a.screen);
+});
+
+document.querySelector("#app")?.append(top.el, band.el, main);
+store.subscribe(render);
+show(screen);
+link.start();

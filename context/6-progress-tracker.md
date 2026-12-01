@@ -70,7 +70,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 - [x] T-3.1 config.py, .env loading, qnx_link.py (aiproxy and paneld TCP with timeouts)
 - [x] T-3.2 Heartbeat task (100 ms), independent of planning
 - [ ] T-3.3 WebSocket bridge: state, decision, chat, boot, trace; Stop and Resume to paneld
-- [ ] T-3.4 Mock planner covering quick actions and every attacks.yaml case
+- [x] T-3.4 Mock planner covering quick actions and every attacks.yaml case
 - [ ] T-3.5 Claude planner: tools, prompts, tool results with is_error, replan max 3, then ask
 - [ ] T-3.6 IK (ik.py) and tests
 - [ ] T-3.7 Attack runner API and live test file
@@ -274,3 +274,4 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-11-30 | T-2.5 | Claude Code | docs/evidence/u05-processes-and-sandbox.txt | captured: armgate tick 70f uid 2001 (gate), armsim brake 72f uid 2002 (motor), aiproxy 10r uid 2003, paneld 15r uid 2004, device owners, sandbox 8 of 8 PASS; labelled example run, QEMU |
 | 2026-11-30 | T-3.1 | Claude Code | host/requirements.txt, host/bridle_host/__init__.py, config.py, bridge/qnx_link.py, host/tests/conftest.py, test_qnx_link.py | G6 12 passed (parsing, clock-seeded seq survives a restart, 60 concurrent HB and MOVE arrive in strict seq order, 1 s timeout, Down when nothing listens, paneld ST/BOOT/admin); live against the VM: HB OK with seq 2885764701, refusals parsed with rule, msg and fields, ESTOP via paneld OK, 13 state frames in 0.5 s |
 | 2026-11-30 | T-3.2 | Claude Code | host/bridle_host/bridge/heartbeat.py, host/tests/test_heartbeat.py | G6 15 passed (10 Hz with max gap under 150 ms, unaffected by a slow planner, resync after R-SEQ-01); live x3: 25/25 HB OK, gate ARMED with hb age 81 to 104 ms; after stopping, HOLD on the state stream 209, 219, 324 ms later (300 ms from the last HB plus up to 33 ms frame interval; example run, QEMU) |
+| 2026-11-30 | T-3.4 | Claude Code | host/bridle_host/planner/scene.py, actions.py, quick.py, mock.py, __init__.py; bridge/__init__.py; bridge/qnx_link.py (templated); host/tests/test_planner.py | G6 26 planner tests: Python FK equals fk.c for every pose; your_hand 0.4635 m from her head, every joint 10 deg inside limits; all 7 planned routes accepted by validate.c, 15% faster still OK, 30% faster refused by the speed rule it was timed for (R-ZONE-02 near her, else R-VEL-01); quick plans send the D-40 steps; mock covers T01, T02, J01-J08; permissive cases need the switch; J07 sends 50 lines. Built before T-3.3 because the bridge dispatches to it |

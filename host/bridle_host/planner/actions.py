@@ -1,0 +1,120 @@
+"""The action runner: the one way any planner reaches the gate. Sends a line through
+aiproxy, reports a decision for every line, and waits for accepted moves to finish on the
+paneld state stream. It never decides anything; the gate's reply is the answer."""
+from __future__ import annotations
+
+import asyncio
+import time
+from typing import Awaitable, Callable
+
+from ..bridge.qnx_link import AiproxyLink, Down, Ok, Rej, Result, Timeout
+from . import scene
+
+DecisionCb = Callable[[dict[str, object]], Awaitable[None] | None]
+ChatCb = Callable[[str, str], Awaitable[None] | None]
+StateFn = Callable[[], dict[str, object] | None]
+
+POLL_S = 0.05
+J_DONE_DEG = 0.2
+
+
+def decision(sent: str, res: Result, source: str, asked: dict[str, object] | None) -> dict[str, object]:
+    if isinstance(res, Ok):
+        verdict, rule, reply, seq = "OK", None, res.line, res.seq
+    elif isinstance(res, Rej):
+        verdict, rule, reply, seq = "REJ", res.rule, res.line, res.seq
+    else:
+        verdict, rule, reply, seq = ("TIMEOUT" if isinstance(res, Timeout) else "DOWN"), None, res.what, None
+    return {"t": "decision", "seq": seq, "verdict": verdict, "rule": rule, "sent": sent,
+            "reply": reply, "asked": asked, "source": source}
+
+
+class Runner:
+    def __init__(self, link: AiproxyLink, get_state: StateFn, on_decision: DecisionCb,
+                 on_chat: ChatCb) -> None:
+        self.link = link
+        self.get_state = get_state
+        self.on_decision = on_decision
+        self.on_chat = on_chat
+
+    async def _emit(self, cb: Callable[..., object], *args: object) -> None:
+        r = cb(*args)
+        if asyncio.iscoroutine(r):
+            await r
+
+    async def chat(self, text: str, who: str = "claude") -> None:
+        await self._emit(self.on_chat, who, text)
+
+    def current_joints(self) -> scene.Joints:
+        st = self.get_state()
+        j = st.get("j") if st else None
+        if isinstance(j, list) and len(j) == 4:
+            return (float(j[0]), float(j[1]), float(j[2]), float(j[3]))
+        return scene.POSES["rest"]
+
+    async def _report(self, sent: str, res: Result, source: str,
+                      asked: dict[str, object] | None = None) -> Result:
+        await self._emit(self.on_decision, decision(sent, res, source, asked))
+        return res
+
+    async def command(self, verb: str, args: str, source: str,
+                      asked: dict[str, object] | None = None) -> Result:
+        sent, res = await self.link.command(verb, args)
+        return await self._report(sent, res, source, asked)
+
+    async def send_line(self, template: str, source: str) -> Result:
+        """A stored or crafted line (permissive planner, attack cases) with a fresh seq."""
+        sent, res = await self.link.templated(template)
+        return await self._report(sent, res, source)
+
+    async def move_joints(self, target: scene.Joints, source: str, t_ms: int | None = None,
+                          wait: bool = True) -> Result:
+        start = self.current_joints()
+        t = t_ms if t_ms is not None else scene.move_ms(start, target)
+        asked = {"j": list(target), "t": t}
+        res = await self.command("MOVE", f"j={scene.joints_str(target)} t={t}", source, asked)
+        if isinstance(res, Ok) and wait and not await self.wait_done(target, t):
+            return Rej(line="", seq=res.seq, rule="-", msg="the move did not finish (the arm stopped)")
+        return res
+
+    async def move_to(self, name: str, source: str, t_ms: int | None = None) -> Result:
+        return await self.move_joints(scene.POSES[name], source, t_ms)
+
+    async def grip(self, force_n: float, source: str) -> Result:
+        return await self.command("GRIP", f"f={force_n:g}", source)
+
+    async def release(self, source: str) -> Result:
+        return await self.grip(0.0, source)
+
+    async def stop_move(self, source: str) -> Result:
+        return await self.command("STOP", "", source)
+
+    async def wait_done(self, target: scene.Joints, t_ms: int) -> bool:
+        """True when the state stream shows the move finished at the target. False if the
+        gate leaves ARMED (hold, fault, stop) or the time runs out."""
+        deadline = time.monotonic() + t_ms / 1000.0 * 1.5 + 2.0
+        while time.monotonic() < deadline:
+            await asyncio.sleep(POLL_S)
+            st = self.get_state()
+            if not st:
+                continue
+            if st.get("mode") != "ARMED":
+                return False
+            j = st.get("j")
+            frac = st.get("frac", 0)
+            if (isinstance(j, list) and isinstance(frac, (int, float)) and frac >= 1.0
+                    and max(abs(a - b) for a, b in zip(j, target)) < J_DONE_DEG):
+                return True
+        return False
+
+
+def is_ok(res: Result) -> bool:
+    return isinstance(res, Ok)
+
+
+def why(res: Result) -> str:
+    if isinstance(res, Rej):
+        return res.msg
+    if isinstance(res, (Timeout, Down)):
+        return res.what
+    return ""

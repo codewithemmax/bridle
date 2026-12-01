@@ -176,6 +176,19 @@ class AiproxyLink:
             return f"{verb} seq={self.seq.take()}" + (f" {args}" if args else "")
         return await self._round_trip(build)
 
+    async def templated(self, template: str) -> tuple[str, Result]:
+        """Send a stored line (attacks.yaml as_sent) with a fresh seq in place of its own,
+        so a case tests its rule rather than R-SEQ-01. Lines without seq go unchanged."""
+        if "{seq}" not in template and not re.search(r"\bseq=\d+", template):
+            return await self.raw(template)
+
+        def build() -> str:
+            n = self.seq.take()
+            if "{seq}" in template:
+                return template.replace("{seq}", str(n))
+            return re.sub(r"\bseq=\d+", f"seq={n}", template, count=1)
+        return await self._round_trip(build)
+
     async def raw(self, line: str) -> tuple[str, Result]:
         """Send a line exactly as given (permissive planner, attack runner)."""
         return await self._round_trip(lambda: line)

@@ -44,7 +44,6 @@ export function pathD(pts: P2[]): string {
 /* The scene overlay's SVG for a rein. Labels stay short and off the person. */
 export function reinSvg(r: ReinState): string {
   const a = r.asked;
-  const end = a[a.length - 1];
   const start = a[0];
   const askLabel = `Claude asked · ${(r.tAsked / 1000).toFixed(1)} s`;
   let out = `<path class="rein-asked" d="${pathD(a)}"/>`;

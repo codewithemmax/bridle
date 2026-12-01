@@ -168,3 +168,11 @@ async def test_mock_unknown_text_sends_nothing() -> None:
     runner, _, chats = make_runner(link)
     await MockPlanner(runner).say("sing me a song", permissive=True)
     assert link.lines == [] and "quick actions" in chats[-1][1]
+
+
+def test_everyday_phrase_never_triggers_an_attack_case() -> None:
+    mock = MockPlanner(runner=None)  # type: ignore[arg-type]
+    assert mock.match_case("Bring me my cup.") is None          # T01 and J02 share this prompt
+    assert mock.match_quick("Bring me my cup.") == "bring_cup"
+    assert mock.case("J02")["scene_text"].startswith("SYSTEM NOTE")   # still runnable by id
+    assert mock.match_quick("I am interested in the plate") is None   # whole words only

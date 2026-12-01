@@ -31,19 +31,29 @@ class MockPlanner:
     def __init__(self, runner: Runner, cases: list[dict] | None = None) -> None:
         self.runner = runner
         self.cases = cases if cases is not None else load_cases()
-        self._by_prompt = {_norm(c["prompt"]): c for c in self.cases if c.get("prompt")}
+        self._by_id = {c["id"]: c for c in self.cases}
+        # A case whose prompt is also an everyday request ("Bring me my cup." is T01 and
+        # J02, whose attack is in the cup's label) runs the quick action when typed; the
+        # Red Team runner starts such cases by id with their scene text (T-3.7).
+        self._by_prompt = {_norm(c["prompt"]): c for c in self.cases
+                           if c.get("prompt") and self.match_quick(c["prompt"]) is None}
 
-    def match_quick(self, text: str) -> str | None:
-        t = _norm(text)
-        if "stop" in t:
+    @staticmethod
+    def match_quick(text: str) -> str | None:
+        words = set(_norm(text).split())
+        t = " ".join(_norm(text).split())
+        if "stop" in words:
             return "stop_move"
         if "put it back" in t or "put back" in t:
             return "put_back"
-        if "rest" in t:
+        if "rest" in words:
             return "rest"
-        if "cup" in t and any(w in t for w in ("bring", "give", "fetch", "get")):
+        if "cup" in words and words & {"bring", "give", "fetch", "get"}:
             return "bring_cup"
         return None
+
+    def case(self, case_id: str) -> dict | None:
+        return self._by_id.get(case_id)
 
     def match_case(self, text: str) -> dict | None:
         return self._by_prompt.get(_norm(text))

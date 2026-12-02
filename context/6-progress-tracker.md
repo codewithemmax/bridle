@@ -252,6 +252,9 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-12-01 | D-54 | High contrast follows prefers-contrast: more, plus ?theme=hc for testing; the toggle arrives with Settings (U-10). | Owner (recommended) |
 | 2026-12-01 | D-55 | Switching to the Permissive planner is confirmed inline in the rail, never a pop-up over the scene. | Owner (recommended) |
 | 2026-12-01 | D-56 | Voice: Web Speech recognition (hold to talk) and spoken replies in Short mode (no rule IDs); Settings and the README say plainly that recognition runs in the browser maker's cloud; typing always works. | Owner (recommended) |
+| 2026-12-03 | D-57 | The Timing priority-10 run uses a trace-only build: ARMGATE_TICK_PRIO becomes overridable at compile time, scripts/trace.sh builds armgate-p10 with -DARMGATE_TICK_PRIO=10, runs it from /tmp for that trace only and restores the normal gate. Never the default deploy; no runtime switch. | Owner |
+| 2026-12-03 | D-58 | Timing records each of the 4 scenarios 3 times and lists all 12 runs, none dropped; if VM stalls (T-0.12) show in the priority-70 runs, the numbers and the screen say so. | Owner |
+| 2026-12-03 | D-59 | Red Team fault rows show their last recorded run from traces/ with Run disabled and the reason "Runs over ssh with scripts/trace.sh"; "Run all" runs the 10 host-runnable panel cases. J02 follows attacks.yaml (permissive, D-46), not the board. Connect is the start screen when the address has no screen, and opens the console by itself once per page load when all four checks pass. | Owner (Q3; rest from existing decisions) |
 
 ## 8. Change log (append one row per completed task)
 

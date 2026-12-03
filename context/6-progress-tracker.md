@@ -14,7 +14,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 | Field | Value |
 |---|---|
 | Today | Tue 1 Dec 2026 |
-| Phase | U-14, U-15, U-16 done as far as an agent can, on stacked branches feat/u14-hazards, feat/u15-notify, feat/u16-submission; waiting for owner OK to merge. Owner: video (T-7.3), submit (T-7.4), mic check (T-4.8). Open: T-6.2 Fault screenshot, T-6.3a pidin check. |
+| Phase | U-14, U-15 and U-16 merged to main (owner OK, 2026-12-03). All 16 units built. Owner: video (T-7.3), submit (T-7.4), mic check (T-4.8). Open: T-6.2 Fault screenshot, T-6.3a pidin check. |
 | Next milestone | M1, Thu 3 Dec 23:59: `echo MOVE ... > /dev/arm/cmd` in the QNX shell moves the browser arm |
 | Days left | 14 working days to internal submit |
 | Open blockers | None |

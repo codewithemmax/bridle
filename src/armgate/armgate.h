@@ -66,6 +66,9 @@ size_t armgate_snapshot(armgate_t *g, char *buf, size_t size);
 /* Tick-side rule checks (watchdog). Caller holds the lock. */
 void armgate_tick_checks(armgate_t *g, uint64_t now_ms);
 
+/* resmgr.c (C1): tell /dev/arm/state readers a new state exists. Any thread. */
+void armgate_state_ready(void);
+
 /* tick.c */
 int armgate_tick_start(armgate_t *g);
 void armgate_hold(armgate_t *g, const char *rule); /* caller holds the lock */

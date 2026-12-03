@@ -152,6 +152,9 @@ static void tick_once(armgate_t *g, uint64_t release_ns, uint64_t start_ns, floa
     }
     (void)pthread_mutex_unlock(&g->lock);
     armgate_trace_tick_end(tick, (uint32_t)((now_ns() - start_ns) / 1000u));
+    if (tick % 3u == 0u) {
+        armgate_state_ready(); /* about 33 Hz to /dev/arm/state readers (C1) */
+    }
 }
 
 static void *tick_main(void *arg)

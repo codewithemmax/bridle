@@ -22,12 +22,19 @@ typedef struct gate_ocb {
     iofunc_ocb_t hdr; /* must be first */
     int in_use;
     size_t len;
+    unsigned seen_gen;           /* C1: the state generation this reader last read */
     char buf[ARMGATE_STATE_MAX]; /* this client's reply, or its state snapshot */
 } gate_ocb_t;
 
 typedef enum { DEV_CMD, DEV_STATE, DEV_ADMIN, DEV_COUNT } dev_id_t;
 
 static armgate_t *s_gate;
+/* C1 (T-6.7): readers of /dev/arm/state can arm a notification (ionotify, or select()),
+ * and the tick thread fires them by a pulse to this thread about 33 times a second. */
+static iofunc_notify_t s_notify[3];
+static volatile int s_state_coid = -1;
+static unsigned s_state_gen;     /* bumped by each state pulse (resmgr thread only) */
+static int s_state_code = -1;
 static gate_ocb_t s_pool[OCB_POOL];
 static iofunc_attr_t s_attr[DEV_COUNT];
 
@@ -102,6 +109,44 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, gate_ocb_t *ocb)
     return EOK;
 }
 
+static int io_notify(resmgr_context_t *ctp, io_notify_t *msg, gate_ocb_t *ocb)
+{
+    if (dev_of(ocb) != DEV_STATE) {
+        return ENOSYS;
+    }
+    /* Ready while a newer state exists than this reader last read: select() re-polls after
+     * the event, and "never ready" would make it sleep again. */
+    int trig = (ocb->seen_gen != s_state_gen) ? _NOTIFY_COND_INPUT : 0;
+    return iofunc_notify(ctp, msg, s_notify, trig, NULL, NULL);
+}
+
+static int io_close_ocb(resmgr_context_t *ctp, void *reserved, gate_ocb_t *ocb)
+{
+    if (dev_of(ocb) == DEV_STATE) {
+        iofunc_notify_remove(ctp, s_notify);
+    }
+    return iofunc_close_ocb_default(ctp, reserved, &ocb->hdr);
+}
+
+static int on_state_pulse(message_context_t *ctp, int code, unsigned flags, void *handle)
+{
+    (void)ctp;
+    (void)code;
+    (void)flags;
+    (void)handle;
+    s_state_gen++;
+    iofunc_notify_trigger(s_notify, 1, IOFUNC_NOTIFY_INPUT);
+    return 0;
+}
+
+void armgate_state_ready(void)
+{
+    int coid = s_state_coid;
+    if (coid != -1) {
+        (void)MsgSendPulse(coid, 15, s_state_code, 0); /* non-blocking; never stalls the tick */
+    }
+}
+
 static int io_read(resmgr_context_t *ctp, io_read_t *msg, gate_ocb_t *ocb)
 {
     int status = iofunc_read_verify(ctp, msg, &ocb->hdr, NULL);
@@ -113,6 +158,7 @@ static int io_read(resmgr_context_t *ctp, io_read_t *msg, gate_ocb_t *ocb)
     }
     if (dev_of(ocb) == DEV_STATE && ocb->hdr.offset == 0) {
         ocb->len = armgate_snapshot(s_gate, ocb->buf, sizeof(ocb->buf));
+        ocb->seen_gen = s_state_gen;
     }
     size_t off = (ocb->hdr.offset < (off_t)ocb->len) ? (size_t)ocb->hdr.offset : ocb->len;
     size_t want = (size_t)_IO_READ_GET_NBYTES(msg);
@@ -157,6 +203,9 @@ int armgate_resmgr_run(armgate_t *g)
     iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &cf, _RESMGR_IO_NFUNCS, &iof);
     iof.read = io_read;
     iof.write = io_write;
+    iof.notify = io_notify;
+    iof.close_ocb = io_close_ocb;
+    IOFUNC_NOTIFY_INIT(s_notify);
 
     /* cmd: the planner group may write; admin: the operator only; state: anyone
      * may read (D-28, D-34). */
@@ -168,11 +217,18 @@ int armgate_resmgr_run(armgate_t *g)
                    BRIDLE_UID_OPERATOR, &cf, &iof) == -1) {
         return -1;
     }
-    resmgr_context_t *ctp = resmgr_context_alloc(dpp);
-    if (ctp == NULL) {
-        fprintf(stderr, "armgate: resmgr_context_alloc: %s\n", strerror(errno));
+    s_state_code = pulse_attach(dpp, MSG_FLAG_ALLOC_PULSE, 0, on_state_pulse, NULL);
+    int coid = (s_state_code == -1) ? -1 : message_connect(dpp, MSG_FLAG_SIDE_CHANNEL);
+    if (coid == -1) {
+        fprintf(stderr, "armgate: state notify setup: %s\n", strerror(errno));
         return -1;
     }
+    dispatch_context_t *ctp = dispatch_context_alloc(dpp);
+    if (ctp == NULL) {
+        fprintf(stderr, "armgate: dispatch_context_alloc: %s\n", strerror(errno));
+        return -1;
+    }
+    s_state_coid = coid;
     /* Paths are attached and the tick thread runs at 70: root is no longer needed. */
     if (bridle_drop_to("armgate", BRIDLE_UID_GATE) != 0) {
         return -1;
@@ -180,10 +236,10 @@ int armgate_resmgr_run(armgate_t *g)
     printf("armgate: /dev/arm/cmd, /dev/arm/state, /dev/arm/admin ready (HOLD)\n");
     (void)fflush(stdout);
     for (;;) {
-        if (resmgr_block(ctp) == NULL) {
-            fprintf(stderr, "armgate: resmgr_block: %s\n", strerror(errno));
+        if (dispatch_block(ctp) == NULL) {
+            fprintf(stderr, "armgate: dispatch_block: %s\n", strerror(errno));
             continue;
         }
-        (void)resmgr_handler(ctp);
+        (void)dispatch_handler(ctp);
     }
 }

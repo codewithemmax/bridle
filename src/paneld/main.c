@@ -15,7 +15,6 @@
 
 #define PANELD_PORT 7002
 #define MAX_CLIENTS 4
-#define FRAME_US 33333 /* about 30 Hz */
 #define LINE_MAX_IN 256
 #define BOOT_PER_LOG 10
 #define BOOT_LINE_MAX 160
@@ -29,15 +28,6 @@ typedef struct {
 } client_t;
 
 static client_t s_cl[MAX_CLIENTS];
-
-static uint64_t now_us(void)
-{
-    struct timespec ts;
-    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
-        return 0;
-    }
-    return (uint64_t)ts.tv_sec * 1000000u + (uint64_t)ts.tv_nsec / 1000u;
-}
 
 static void drop(client_t *c)
 {
@@ -179,15 +169,26 @@ static void read_client(client_t *c)
     }
 }
 
+/* C1 (T-6.7): /dev/arm/state stays open and select() waits on it; armgate fires the
+ * notification about 33 times a second, so paneld sleeps until there is a new state. */
+static int s_state_fd = -1;
+
 static void broadcast_state(void)
 {
     char st[512];
-    size_t n = read_file("/dev/arm/state", st, sizeof(st));
-    if (n == 0) {
-        return; /* gate not running: clients see no frames and show Not live */
+    /* lseek + read, not pread: armgate's io_read serves plain reads only */
+    ssize_t n = (s_state_fd == -1 || lseek(s_state_fd, 0, SEEK_SET) != 0) ? -1
+                                                                          : read(s_state_fd, st, sizeof(st) - 1u);
+    if (n <= 0) {
+        if (s_state_fd != -1) {
+            (void)close(s_state_fd); /* gate gone: reopen when it is back */
+            s_state_fd = -1;
+        }
+        return; /* clients see no frames and show Not live */
     }
+    st[n] = '\0';
     for (int i = 0; i < MAX_CLIENTS; i++) {
-        send_line(&s_cl[i], st, n);
+        send_line(&s_cl[i], st, (size_t)n);
     }
 }
 
@@ -242,24 +243,31 @@ int main(void)
     if (ls == -1) {
         return 1;
     }
-    printf("paneld: listening on %d, state at about 30 Hz\n", PANELD_PORT);
+    printf("paneld: listening on %d, state pushed by armgate (ionotify, about 33 Hz)\n", PANELD_PORT);
     (void)fflush(stdout);
 
-    uint64_t next = now_us();
     for (;;) {
+        if (s_state_fd == -1) {
+            s_state_fd = open("/dev/arm/state", O_RDONLY);
+        }
         fd_set rd;
         FD_ZERO(&rd);
         FD_SET(ls, &rd);
         int maxfd = ls;
+        if (s_state_fd != -1) {
+            FD_SET(s_state_fd, &rd);
+            maxfd = (s_state_fd > maxfd) ? s_state_fd : maxfd;
+        }
         for (int i = 0; i < MAX_CLIENTS; i++) {
             if (s_cl[i].fd != -1) {
                 FD_SET(s_cl[i].fd, &rd);
                 maxfd = (s_cl[i].fd > maxfd) ? s_cl[i].fd : maxfd;
             }
         }
-        uint64_t now = now_us();
-        uint64_t wait = (next > now) ? next - now : 0u;
-        struct timeval tv = {(time_t)(wait / 1000000u), (suseconds_t)(wait % 1000000u)};
+        /* Block until the gate (about 33 times a second) or a client has something. The
+         * timeout is only a watchdog: 1 s with no state means the gate may have restarted,
+         * so check the fd; with no fd, retry the open every 0.5 s. */
+        struct timeval tv = {(s_state_fd == -1) ? 0 : 1, (s_state_fd == -1) ? 500000 : 0};
         int r = select(maxfd + 1, &rd, NULL, NULL, &tv);
         if (r < 0 && errno != EINTR) {
             perror("paneld: select");
@@ -275,12 +283,8 @@ int main(void)
                 }
             }
         }
-        if (now_us() >= next) {
-            broadcast_state();
-            next += FRAME_US;
-            if (next < now_us()) {
-                next = now_us() + FRAME_US; /* fell behind: do not burst */
-            }
+        if (s_state_fd != -1 && ((r > 0 && FD_ISSET(s_state_fd, &rd)) || r == 0)) {
+            broadcast_state(); /* on the watchdog, a failed read closes the stale fd */
         }
     }
 }

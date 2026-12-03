@@ -211,6 +211,7 @@ class PaneldLink:
                  on_boot: LineCb | None = None) -> None:
         self.host, self.port = host, port
         self.on_state, self.on_boot = on_state, on_boot
+        self.on_connect: Callable[..., object] | None = None   # each new connection resends BOOT
         self.last_state: dict[str, object] | None = None
         self.last_state_at = 0.0
         self._writer: asyncio.StreamWriter | None = None
@@ -252,6 +253,7 @@ class PaneldLink:
             try:
                 reader, self._writer = await asyncio.wait_for(
                     asyncio.open_connection(self.host, self.port), CONNECT_TIMEOUT_S)
+                await self._emit(self.on_connect, None)
                 while True:
                     raw = await reader.readline()
                     if not raw:

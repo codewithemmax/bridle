@@ -210,3 +210,12 @@ def test_hold_becomes_an_event_decision() -> None:
     ev = got[0]
     assert (ev["source"], ev["verdict"], ev["rule"]) == ("event", "HOLD", "R-WDG-01")
     assert ev["sent"] == "(no command: watchdog event)" and "hb=301" in ev["reply"]
+
+
+def test_a_paneld_reconnect_starts_a_fresh_boot_log() -> None:
+    link = FakeLink()
+    hub = Hub(CFG, aiproxy=link, paneld=FakePaneld(link), heartbeat=False)  # type: ignore[arg-type]
+    asyncio.run(hub._on_boot("armsim: attached /dev/motor"))
+    asyncio.run(hub._on_paneld_connect(None))
+    asyncio.run(hub._on_boot("armsim: attached /dev/motor"))
+    assert list(hub.boot) == ["armsim: attached /dev/motor"]       # not duplicated

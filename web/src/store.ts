@@ -98,6 +98,9 @@ export class TelemetryStore {
         if (c.who !== "you") this.pendingSay = false;
         break;
       }
+      case "boot_reset":                 // paneld reconnected and will resend its boot lines
+        this.boot = [];
+        break;
       case "boot":
         this.boot.push(String(msg.line));
         if (this.boot.length > BOOT_KEEP) this.boot.splice(0, this.boot.length - BOOT_KEEP);

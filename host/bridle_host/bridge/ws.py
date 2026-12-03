@@ -42,6 +42,7 @@ class Hub:
         self.paneld = paneld or PaneldLink(cfg.qnx_host, cfg.paneld_port)
         self.paneld.on_state = self._on_state
         self.paneld.on_boot = self._on_boot
+        self.paneld.on_connect = self._on_paneld_connect
         self.heartbeat = Heartbeat(self.aiproxy) if heartbeat else None
         self.runner = Runner(self.aiproxy, lambda: self.paneld.last_state,
                              self._on_decision, self._on_chat)
@@ -175,6 +176,11 @@ class Hub:
                     "asked": None, "source": "event"})
         self._last_mode = mode if isinstance(mode, str) else self._last_mode
         await self.broadcast({"t": "state", **st})
+
+    async def _on_paneld_connect(self, _arg: object) -> None:
+        """paneld sends the boot lines again on every connection: start a fresh copy."""
+        self.boot.clear()
+        await self.broadcast({"t": "boot_reset"})
 
     async def _on_boot(self, line: str) -> None:
         self.boot.append(line)

@@ -17,7 +17,7 @@
 #define MAX_CLIENTS 4
 #define FRAME_US 33333 /* about 30 Hz */
 #define LINE_MAX_IN 256
-#define BOOT_LINES 20
+#define BOOT_PER_LOG 10
 #define BOOT_LINE_MAX 160
 
 static const char *const k_boot_logs[] = {"/tmp/armsim.log", "/tmp/armgate.log"};
@@ -77,26 +77,35 @@ static size_t read_file(const char *path, char *buf, size_t size)
     return (size_t)n;
 }
 
-/* Send the last BOOT_LINES lines of the armsim and armgate logs. */
+/* Send each program's start-up lines: the first BOOT_PER_LOG complete lines of the armsim
+ * and armgate logs, in that order (context/3 section 5: only real lines). The head of a log
+ * is its boot; later lines are runtime events. A line cut by the read buffer is not sent. */
 static void send_boot(client_t *c)
 {
-    static char ring[BOOT_LINES][BOOT_LINE_MAX];
-    int count = 0;
     for (size_t f = 0; f < sizeof(k_boot_logs) / sizeof(k_boot_logs[0]); f++) {
         char buf[8192];
-        if (read_file(k_boot_logs[f], buf, sizeof(buf)) == 0) {
+        size_t n = read_file(k_boot_logs[f], buf, sizeof(buf));
+        if (n == 0) {
             continue;
         }
-        char *save = NULL;
-        for (char *ln = strtok_r(buf, "\n", &save); ln != NULL; ln = strtok_r(NULL, "\n", &save)) {
-            (void)snprintf(ring[count % BOOT_LINES], BOOT_LINE_MAX, "BOOT %s\n", ln);
-            count++;
+        int sent = 0;
+        char *ln = buf;
+        while (sent < BOOT_PER_LOG) {
+            char *nl = strchr(ln, '\n');
+            if (nl == NULL) {
+                break; /* no newline: incomplete (or cut at the buffer's end) */
+            }
+            *nl = '\0';
+            if (*ln != '\0') {
+                char out[BOOT_LINE_MAX];
+                int len = snprintf(out, sizeof(out), "BOOT %s\n", ln);
+                if (len > 0 && (size_t)len < sizeof(out)) {
+                    send_line(c, out, (size_t)len);
+                    sent++;
+                }
+            }
+            ln = nl + 1;
         }
-    }
-    int first = (count > BOOT_LINES) ? count - BOOT_LINES : 0;
-    for (int i = first; i < count; i++) {
-        const char *l = ring[i % BOOT_LINES];
-        send_line(c, l, strlen(l));
     }
 }
 

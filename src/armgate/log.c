@@ -1,5 +1,9 @@
-/* log.c: append-only decision log, one line per command (D-26):
- *   <ms> <cmd|admin> <OK|REJ> <rule or -> | <line as sent> | <reply>
+/* log.c: append-only decision log, one line per command (D-26, inputs added by D-60):
+ *   <ms> <cmd|admin> <OK|REJ> <rule or -> in=<state> len=<n> | <line as sent> | <reply>
+ * in= is the gate state gate_check() was given: j0,j1,j2,j3,grip,last_seq,tokens,last_ms,
+ * last_hb_ms,hb_seen,mode (floats as %.9g, which round-trips a float exactly), so
+ * tools/replay.py can call validate.c with the same (state, line, ms) and compare.
+ * len= is the line's length before escaping; if the escaped copy was cut, replay can tell.
  * The line is escaped (\xNN for bytes outside printable ASCII, \\ for a
  * backslash) so tools/replay.py can rebuild the exact bytes. Parse a record
  * by splitting on the first and the last " | ": the prefix and our replies never
@@ -18,7 +22,7 @@
 #define LOG_DIR_PARENT "/data/var/log"
 #define LOG_DIR "/data/var/log/bridle"
 #define LOG_PATH LOG_DIR "/gate.log"
-#define LOG_LINE_MAX 1024
+#define LOG_LINE_MAX 1536
 
 static int s_fd = -1;
 static uint32_t s_fail;
@@ -75,8 +79,8 @@ static size_t escape_line(const char *line, char *out, size_t size)
     return o;
 }
 
-void armgate_log_decision(uint64_t now_ms, gate_path_t path, int ok, const char *rule,
-                          const char *line, const char *reply)
+void armgate_log_decision(uint64_t now_ms, gate_path_t path, const gate_state_t *in, int ok,
+                          const char *rule, const char *line, const char *reply)
 {
     if (s_fd == -1) {
         s_fail++;
@@ -85,9 +89,21 @@ void armgate_log_decision(uint64_t now_ms, gate_path_t path, int ok, const char 
     char esc[PROTO_LINE_MAX * 4 + 16];
     (void)escape_line(line, esc, sizeof(esc));
     char buf[LOG_LINE_MAX];
-    int n = snprintf(buf, sizeof(buf), "%llu %s %s %s | %s | %s\n", (unsigned long long)now_ms,
-                     path == PATH_ADMIN ? "admin" : "cmd", ok ? "OK" : "REJ",
-                     (rule != NULL && rule[0] != '\0') ? rule : "-", esc, reply);
+    size_t line_len = strlen(line);   /* counted as escape_line does: one LF or CRLF dropped */
+    if (line_len > 0 && line[line_len - 1] == '\n') {
+        line_len--;
+        if (line_len > 0 && line[line_len - 1] == '\r') {
+            line_len--;
+        }
+    }
+    int n = snprintf(buf, sizeof(buf),
+                     "%llu %s %s %s in=%.9g,%.9g,%.9g,%.9g,%.9g,%lu,%.9g,%llu,%llu,%d,%d len=%zu | %s | %s\n",
+                     (unsigned long long)now_ms, path == PATH_ADMIN ? "admin" : "cmd", ok ? "OK" : "REJ",
+                     (rule != NULL && rule[0] != '\0') ? rule : "-",
+                     (double)in->j[0], (double)in->j[1], (double)in->j[2], (double)in->j[3],
+                     (double)in->grip, (unsigned long)in->last_seq, (double)in->tokens,
+                     (unsigned long long)in->last_ms, (unsigned long long)in->last_hb_ms, in->hb_seen,
+                     (int)in->mode, line_len, esc, reply);
     if (n <= 0) {
         s_fail++;
         return;

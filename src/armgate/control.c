@@ -85,7 +85,8 @@ void armgate_command(armgate_t *g, gate_path_t path, const char *line, char *rep
         (void)snprintf(reply, reply_size, "REJ seq=0 rule=R-FMT-01 msg=\"gate busy\"");
         return;
     }
-    gate_check(&g->st, path, line, now, &v, &next);
+    const gate_state_t in = g->st;   /* the inputs, for the decision log (D-60) */
+    gate_check(&in, path, line, now, &v, &next);
     g->st = next;
     if (v.ok) {
         apply_verdict(g, &v, now);
@@ -102,7 +103,7 @@ void armgate_command(armgate_t *g, gate_path_t path, const char *line, char *rep
     (void)pthread_mutex_unlock(&g->lock);
     (void)snprintf(reply, reply_size, "%s", v.reply);
     /* File I/O after the lock is released, so the tick never waits on it. */
-    armgate_log_decision(now, path, v.ok, v.rule, line, v.reply);
+    armgate_log_decision(now, path, &in, v.ok, v.rule, line, v.reply);
     armgate_trace_decision((uint32_t)reply_seq(v.reply), v.ok);
 }
 

@@ -69,8 +69,8 @@ void armgate_fault(armgate_t *g, const char *why);
 
 /* log.c: decision log (D-26). Resource manager thread only. */
 int armgate_log_open(void);
-void armgate_log_decision(uint64_t now_ms, gate_path_t path, int ok, const char *rule,
-                          const char *line, const char *reply);
+void armgate_log_decision(uint64_t now_ms, gate_path_t path, const gate_state_t *in, int ok,
+                          const char *rule, const char *line, const char *reply);
 uint32_t armgate_log_failures(void);
 
 /* trace.c: kernel trace user events (context/4 C rule 13). */

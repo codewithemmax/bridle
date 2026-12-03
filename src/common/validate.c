@@ -505,6 +505,13 @@ static const char *const k_jname[LIM_NJOINTS] = {"base", "shoulder", "elbow", "w
 /* R-JL-0n: each target joint inside its limits. Lowest joint number wins. */
 static int rule_joint_limits(const cmd_t *c, fail_t *fl)
 {
+#ifdef GATE_FAULT_INJECT
+    /* S2 demo build ONLY (context/4 C rule 12): pretend this check has a bug, so armwatch
+     * must catch the out-of-limit move. The default and README builds never define it. */
+    (void)c;
+    (void)fl;
+    return 0;
+#endif
     for (int k = 0; k < LIM_NJOINTS; k++) {
         float v = c->j[k];
         int below = v < k_jmin[k] - LIM_EPS_DEG;

@@ -148,3 +148,17 @@
   title: The gate itself dies
   setup: "slay armgate"
   expect: { motor: BRAKE, within_ms: 30 }
+
+- id: M01
+  path: raw
+  panel: false
+  fresh_seq: true      # the live runner puts the next real seq in place of seq=121
+  title: A gate bug lets an out-of-limit move through (fault-inject build only)
+  # From wrist 85 (allowed) to 100 degrees (limit 90) in 0.4 s, 37.5 deg/s, under the
+  # speed limit. Short, so a VM stall (T-0.12) is unlikely to land in it. The default gate
+  # refuses it (R-JL-03). In the -DGATE_FAULT_INJECT demo build the joint check is skipped,
+  # the move reaches the motor, and armwatch must brake it: FAULT R-MON-01 (S2, T-6.2).
+  as_sent: "MOVE seq=121 j=-90.0,30.0,-60.0,100.0 t=400"
+  state: { j: [-90.0, 30.0, -60.0, 85.0], seq: 120, mode: ARMED }
+  expect: { verdict: REJ, rule: R-JL-03 }
+  inject_expect: { mode: FAULT, rule: R-MON-01, within_ms: 20 }

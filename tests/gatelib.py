@@ -12,17 +12,18 @@ VCHECK = ROOT / "build" / "host" / "vcheck"
 ATTACKS = ROOT / "tests" / "attacks.yaml"
 
 
-def build_vcheck() -> Path:
-    """Same command as scripts/test.sh and context/4 section 3."""
-    VCHECK.parent.mkdir(parents=True, exist_ok=True)
+def build_vcheck(defines: tuple[str, ...] = (), out: Path = VCHECK) -> Path:
+    """Same command as scripts/test.sh and context/4 section 3. defines (for example
+    GATE_FAULT_INJECT for the S2 test) build a separate binary, never the default one."""
+    out.parent.mkdir(parents=True, exist_ok=True)
     srcs = sorted(str(p) for p in COMMON.glob("*.c"))
     cmd = [
         "gcc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
         "-iquote", str(COMMON), *srcs, str(ROOT / "tests" / "harness" / "vcheck.c"),
-        "-lm", "-o", str(VCHECK),
+        *(f"-D{d}" for d in defines), "-lm", "-o", str(out),
     ]
     subprocess.run(cmd, check=True)
-    return VCHECK
+    return out
 
 
 class Gate:

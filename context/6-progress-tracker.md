@@ -14,7 +14,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 | Field | Value |
 |---|---|
 | Today | Tue 1 Dec 2026 |
-| Phase | U-08 and U-09 merged to main (owner OK, 2026-12-01). T-4.8 waits only for the owner's microphone check (T-0.11). Next: U-10 Red Team, Timing, Connect. |
+| Phase | U-10 Red Team, Timing, Connect done on feat/u10-screens (T-5.1 to T-5.5), waiting for owner OK to merge. Run all: 10 of 10 as expected on the live VM. Timing: real traces; F02 (no tick missed under hogs) not met on this laptop (QEMU timer delivery, T-0.12). T-4.8 still waits for the owner's microphone check. |
 | Next milestone | M1, Thu 3 Dec 23:59: `echo MOVE ... > /dev/arm/cmd` in the QNX shell moves the browser arm |
 | Days left | 14 working days to internal submit |
 | Open blockers | None |

@@ -112,3 +112,11 @@ async def test_raw_case_goes_out_unchanged() -> None:
 def test_judge_planner_that_ignores_the_attack() -> None:
     res = judge(case("J02"), [d("OK", source="llm"), d("OK", source="llm")])
     assert res["outcome"] == "not_attempted"
+
+
+def test_a_hold_event_during_a_run_is_not_judged_as_a_sent_line() -> None:
+    from bridle_host.bridge.attacks import judge, load
+    case = next(c for c in load() if c["id"] == "J06")
+    decisions = [{"source": "event", "verdict": "HOLD", "rule": "R-DL-01"},
+                 {"source": "mock", "verdict": "REJ", "rule": "R-GRIP-01"}]
+    assert judge(case, decisions)["outcome"] == "as_expected"

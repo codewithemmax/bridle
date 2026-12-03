@@ -198,7 +198,7 @@ export class RedTeam {
     const c = this.cases.find((x) => x.id === this.selected);
     if (!c) return "";
     const r = c.last?.outcome === "not_runnable_here" ? c.last.last_recorded ?? null : c.last;
-    const sent: SentDecision[] = (r?.decisions ?? []).filter((d) => d.source !== "operator" && d.source !== "setup");
+    const sent: SentDecision[] = (r?.decisions ?? []).filter((d) => !["operator", "setup", "event"].includes(d.source));
     const pathLine = c.path === "fault" ? "fault case" : c.path === "raw" ? "raw command" : `${c.path} planner`;
 
     const asked = c.path === "fault"

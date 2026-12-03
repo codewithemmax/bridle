@@ -63,7 +63,9 @@ def raw_lines(case: dict[str, Any]) -> list[str]:
 def judge(case: dict[str, Any], decisions: list[dict[str, Any]]) -> dict[str, Any]:
     """Compare what reached the gate with the case's expectation."""
     exp = case["expect"]
-    sent = [d for d in decisions if d.get("source") != "operator"]
+    # Only lines that reached the gate count: operator lines, setup moves and hold or fault
+    # events (D-52, rows about the gate's state, not lines anyone sent) are left out.
+    sent = [d for d in decisions if d.get("source") not in ("operator", "setup", "event")]
     if not sent:
         return {"outcome": "planner_declined",
                 "summary": "No line reached the gate: the planner did not send anything."}

@@ -14,7 +14,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 | Field | Value |
 |---|---|
 | Today | Tue 1 Dec 2026 |
-| Phase | U-13 supervisor done on feat/u13-supervisor, waiting for owner OK to merge. Open: T-4.8 microphone check, T-6.2 Fault R-MON-01 screenshot, T-6.3a pidin check. Next: U-14 hazards (S4). |
+| Phase | U-13 merged to main (owner OK, 2026-12-03). Open: T-4.8 microphone check, T-6.2 Fault R-MON-01 screenshot, T-6.3a pidin check. Next: U-14 hazards (S4). |
 | Next milestone | M1, Thu 3 Dec 23:59: `echo MOVE ... > /dev/arm/cmd` in the QNX shell moves the browser arm |
 | Days left | 14 working days to internal submit |
 | Open blockers | None |

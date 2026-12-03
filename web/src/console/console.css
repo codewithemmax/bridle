@@ -170,3 +170,7 @@
 .hazard-label { font-size: calc(18px / var(--k, 1)); font-weight: 700; fill: var(--held); font-family: var(--font); }
 .hazard-label.refused { fill: var(--refused); }
 .dist-line { fill: none; stroke: var(--refused); stroke-width: 2.5; }
+
+/* board alignment: labels never wrap; the planner switch keeps its track in high contrast */
+.d-label { white-space: nowrap; }
+[data-theme="hc"] .segmented { background: var(--floor); }

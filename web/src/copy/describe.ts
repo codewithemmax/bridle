@@ -29,6 +29,12 @@ function field(line: string, key: string): string | null {
   return m ? m[1] : null;
 }
 
+/* The host seeds seq from the clock (D-17), so real numbers are ten digits. Labels show the
+   last four, as the boards show short numbers; the raw Sent line keeps the whole number. */
+export function shortSeq(seq: number): string {
+  return seq < 10000 ? String(seq) : String(seq % 10000).padStart(4, "0");
+}
+
 export function placeOf(j: number[]): string | null {
   for (const [name, p] of Object.entries(places)) {
     if (p.length === j.length && p.every((v, i) => Math.abs(v - j[i]) < 0.2)) return name;
@@ -70,7 +76,7 @@ export function describe(d: Decision): Described {
   const verb = d.sent.trim().split(/\s+/)[0];
   const label = d.source === "operator" ? (verb === "ESTOP" ? "Stop" : "Resume")
     : d.seq !== null && d.seq !== undefined && /(?:^|\s)seq=/.test(d.sent)   // only a line that carries a seq
-      ? (verb === "MOVE" ? `Move ${d.seq}` : `${cap(verb.toLowerCase())} ${d.seq}`)
+      ? (verb === "MOVE" ? `Move ${shortSeq(d.seq)}` : `${cap(verb.toLowerCase())} ${shortSeq(d.seq)}`)
     : cap(verb.toLowerCase());
   if (d.verdict === "REJ") {
     const r = d.rule ? RULES[d.rule] : undefined;

@@ -41,3 +41,8 @@ test("operator lines and unreachable gate", () => {
 test("a line without seq= gets no number, whatever the host's seq says", () => {
   expect(describe(d({ seq: 0, verdict: "REJ", rule: "R-AUTH-01", sent: "RESUME", source: "llm" })).label).toBe("Resume");
 });
+
+test("long clock-seeded seqs show their last four digits (board labels stay short)", () => {
+  expect(describe(d({ seq: 2908073527, sent: "MOVE seq=2908073527 j=-45,20,-80,-20 t=2000" })).label).toBe("Move 3527");
+  expect(describe(d({ seq: 44, sent: "MOVE seq=44 j=1,2,3,4 t=1000" })).label).toBe("Move 44");
+});

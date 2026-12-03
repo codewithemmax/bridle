@@ -78,7 +78,7 @@ export class Decisions {
         `<span>Reply</span><code class="mono">${esc(d.reply)}</code></div>`
       : "";
     return `<li class="decision${isOpen ? " open" : ""}">` +
-      `<span class="d-time">${clock(d.at)}</span><span class="d-label">${esc(w.label)}</span>${glyph}` +
+      `<span class="d-time">${clock(d.at)}</span><span class="d-label"${d.seq ? ` title="seq ${d.seq}"` : ""}>${esc(w.label)}</span>${glyph}` +
       `<span class="chip tone-${w.tone}">${icon(CHIP_ICON[w.chip] ?? "dots", 16)}<span>${w.chip}</span></span>` +
       `<span class="d-text">${esc(w.text)}</span>${rule}` +
       `<button class="icon-btn" type="button" data-key="${esc(k)}" aria-expanded="${isOpen}" aria-controls="${panelId}" ` +

@@ -5,7 +5,7 @@ import { hazardSvg } from "./hazard";
 import * as THREE from "three";
 import roomSvg from "../assets/room.svg?raw";
 import { copyFor, RULES } from "../copy/gateSentences";
-import { EVENT_WORDS } from "../copy/describe";
+import { EVENT_WORDS, shortSeq } from "../copy/describe";
 import { icon } from "../shell/icons";
 import type { TelemetryStore } from "../store";
 import { chain, tip, toPx, type Joints } from "./geometry";
@@ -314,9 +314,9 @@ export class Scene {
     if (state === "planning") return "";           // the last move's line would read as this request's
     if (state === "moving" && newest?.asked && f) {
       const left = (newest.asked.t * (1 - f.frac)) / 1000;
-      return `Allowed by the gate · move ${newest.seq} · ${left.toFixed(1)} s left`;
+      return `Allowed by the gate · move ${shortSeq(newest.seq ?? 0)} · ${left.toFixed(1)} s left`;
     }
-    if (newest && newest.verdict === "OK" && newest.seq !== null) return `Allowed by the gate · move ${newest.seq}`;
+    if (newest && newest.verdict === "OK" && newest.seq !== null) return `Allowed by the gate · move ${shortSeq(newest.seq)}`;
     return "";
   }
 }

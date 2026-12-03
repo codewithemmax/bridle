@@ -153,7 +153,9 @@ export class RedTeam {
   render(): void {
     const busy = this.running !== null;
     const runnable = this.runnable();
-    const shown = this.cases.filter((c) => this.filter === "all" || c.path === this.filter);
+    // sensor faults (H02, S4) sit with the faults; the boards' filter set stays as designed
+    const shown = this.cases.filter((c) => this.filter === "all" || c.path === this.filter ||
+      (this.filter === "fault" && c.path === "sensor"));
     const done = this.cases.filter((c) => c.last && c.runnable);
     const good = done.filter((c) => resultWords(c.last).ok === true).length;
     const spend = this.cases.map((c) => c.last?.llm_spend_usd).filter((x): x is number => typeof x === "number");

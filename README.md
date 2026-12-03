@@ -80,15 +80,15 @@ All measured on this project's QEMU VM on an 8 GB Core i3 laptop. Relative behav
 
 ## Build and run
 
-Needs QNX SDP 8.0 (`~/qnx800`), a QNX 8.0 x86_64 QEMU image in `~/bridle-vm` (not in this repo), Python 3.12 and Bun.
+Needs QNX SDP 8.0 (`~/qnx800`), a QNX 8.0 x86_64 QEMU image in `~/bridle-vm` (not in this repo), Python 3.12 and Bun installed in the same Linux or WSL environment (bun.sh; a Windows Bun on the WSL path is not used by the scripts). Without QNX you can still run the gate tests: `scripts/test.sh` builds `validate.c` with gcc.
 
 ```sh
 source ~/qnx800/qnxsdp-env.sh
 cp .env.example .env          # PLANNER=mock needs no key
 scripts/run.sh                # boots the QNX VM (own terminal)
 scripts/build.sh              # qcc -Vgcc_ntox86_64 for every QNX program
+scripts/vm-users.sh           # once, before the first deploy: the service users in the VM
 scripts/deploy.sh armsim armgate armwatch aiproxy paneld supervisor
-scripts/vm-users.sh           # once: the service users in the VM
 
 python3 -m venv host/.venv && host/.venv/bin/pip install -r host/requirements.txt
 (cd host && .venv/bin/uvicorn --factory bridle_host.app:create_app --port 8000)

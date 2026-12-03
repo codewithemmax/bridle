@@ -6,7 +6,7 @@
 set -euo pipefail
 . "$(dirname "$0")/env.sh"
 
-ssh "${SSH_OPTS[@]}" "root@$QNX_HOST" 'sh -s' <<'EOF'
+ssh "${SSH_OPTS[@]}" "root@$BRIDLE_VM_HOST" 'sh -s' <<'EOF'
 P="on -u 2003:2003"   # planner
 fail=0
 pass() { echo "PASS  $1"; }

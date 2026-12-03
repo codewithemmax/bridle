@@ -16,7 +16,7 @@ set -euo pipefail
 . "$(dirname "$0")/env.sh"
 cd "$BRIDLE_ROOT"
 
-TARGET="root@$QNX_HOST"
+TARGET="root@$BRIDLE_VM_HOST"
 REMOTE=/data/bridle
 HOST_HTTP="http://127.0.0.1:${HOST_PORT:-8000}"
 HOST_WS="ws://127.0.0.1:${HOST_PORT:-8000}/ws"

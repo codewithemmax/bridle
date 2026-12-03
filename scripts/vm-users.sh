@@ -8,7 +8,7 @@ set -euo pipefail
 # name uid (gid = uid) - keep in step with src/common/users.h
 USERS="gate:2001 motor:2002 planner:2003 operator:2004 monitor:2005"
 
-ssh -n "${SSH_OPTS[@]}" "root@$QNX_HOST" "
+ssh -n "${SSH_OPTS[@]}" "root@$BRIDLE_VM_HOST" "
 for e in $USERS; do
     name=\${e%%:*}; id=\${e##*:}
     grep -q \"^\$name:\" /etc/group  || echo \"\$name::\$id:\" >> /etc/group

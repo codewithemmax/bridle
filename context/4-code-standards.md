@@ -53,7 +53,7 @@ If the first setup created src/gate, src/sim, src/proxy or ui/, rename them to t
 PLANNER=mock                  # mock | claude
 BRIDLE_LLM_KEY=               # Claude API key, only for PLANNER=claude
 BRIDLE_LLM_MODEL=             # Claude model ID; fast model for rehearsal, stronger for recording
-QNX_HOST=localhost
+BRIDLE_VM_HOST=localhost
 AIPROXY_PORT=7001
 PANELD_PORT=7002
 SSH_PORT=2222

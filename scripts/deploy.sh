@@ -14,7 +14,7 @@ if [ "$#" -eq 0 ]; then
 fi
 
 REMOTE_DIR=/data/bridle   # / is the read-only boot image; /data is writable
-TARGET="root@$QNX_HOST"
+TARGET="root@$BRIDLE_VM_HOST"
 
 ssh "${SSH_OPTS[@]}" "$TARGET" "mkdir -p $REMOTE_DIR"
 

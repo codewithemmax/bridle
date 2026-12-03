@@ -30,7 +30,7 @@ while [ "$#" -gt 0 ]; do
 done
 [ "${#SCENARIOS[@]}" -gt 0 ] || SCENARIOS=(idle hogs aikill p10)
 
-TARGET="root@$QNX_HOST"
+TARGET="root@$BRIDLE_VM_HOST"
 REMOTE=/data/bridle
 RAW=traces/raw
 HOST_URL="ws://127.0.0.1:${HOST_PORT:-8000}/ws"

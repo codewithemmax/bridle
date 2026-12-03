@@ -27,7 +27,7 @@ from bridle_host.bridge.ws import Hub  # noqa: E402
 
 SSH = ["ssh", "-p", os.getenv("SSH_PORT", "2222"), "-o", "ConnectTimeout=5", "-o",
        "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
-       f"root@{os.getenv('QNX_HOST', 'localhost')}"]
+       f"root@{os.getenv('BRIDLE_VM_HOST', 'localhost')}"]
 LIVE = os.getenv("BRIDLE_LIVE") == "1"
 
 

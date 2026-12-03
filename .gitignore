@@ -58,3 +58,6 @@ web/public/data/
 
 # Fuzz working corpus and crash files (seeds in fuzz/seeds are committed)
 fuzz/corpus/
+
+# The recorded decision log behind the replay result (U-11) is evidence, so it is kept
+!traces/gate.log

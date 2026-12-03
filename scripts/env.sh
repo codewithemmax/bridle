@@ -15,7 +15,7 @@ if [ -x "$HOME/.bun/bin/bun" ]; then
     PATH="$HOME/.bun/bin:$PATH"
 fi
 
-QNX_HOST="${QNX_HOST:-localhost}"
+BRIDLE_VM_HOST="${BRIDLE_VM_HOST:-localhost}"
 SSH_PORT="${SSH_PORT:-2222}"
 AIPROXY_PORT="${AIPROXY_PORT:-7001}"
 PANELD_PORT="${PANELD_PORT:-7002}"

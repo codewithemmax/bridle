@@ -77,6 +77,11 @@ void armgate_fault(armgate_t *g, const char *why)
 /* Enter HOLD for a tick-side rule and stop where the arm is (D-25). */
 void armgate_hold(armgate_t *g, const char *rule)
 {
+    /* FAULT is latched (D-30): a later hold (say a late tick right after a monitor brake)
+     * must not replace the fault's reason in last=. The arm is already stopped. */
+    if (g->st.mode == MODE_FAULT) {
+        return;
+    }
     if (g->st.mode == MODE_ARMED) {
         g->st.mode = MODE_HOLD;
     }
@@ -110,6 +115,8 @@ static void tick_once(armgate_t *g, uint64_t release_ns, uint64_t start_ns, floa
         uint32_t flags = 0;
         if (motor_exchange(tick, g->st.j, g->st.grip, pos, &grip, &flags) != 0) {
             armgate_fault(g, "motor-lost");
+        } else if ((flags & MOTOR_FLAG_MON) != 0u) {
+            armgate_fault(g, R_MON_01);       /* the independent monitor braked (S2, OQ-5) */
         } else if ((flags & MOTOR_FLAG_BRAKE) != 0u) {
             armgate_fault(g, "motor-brake");
         } else {

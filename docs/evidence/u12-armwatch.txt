@@ -1,0 +1,62 @@
+U-12 S2 demo (scripts/s2-demo.sh), live VM, measured in QEMU, relative only. Time = joint passing its limit to armwatch's brake, measured by armsim.
+Run with 0.5 deg margin (before tightening): 25.6 ms
+--- run 1
+== attempt 1 of 5: fresh armsim, armgate-inject and armwatch
+  gate mode=ARMED last=OK:-:0 tick=266
+  gate mode=FAULT last=FAULT:R-MON-01:0 tick=836
+  armwatch: BRAKE R-MON-01: joint 3 at 90.5, limits -90.0 to 90.0 (motor tick 640)
+  armsim: BRAKE by monitor R-MON-01 joint=3 at -90.0,30.0,-60.0,90.5, 19.2 ms after joint 3 first passed its limit
+== attempt 1: armwatch braked the motor
+  gate mode=ARMED last=OK:-:0 tick=283
+--- run 2
+== attempt 1 of 5: fresh armsim, armgate-inject and armwatch
+  gate mode=ARMED last=OK:-:0 tick=267
+  gate mode=FAULT last=REJ:R-WDG-02:2904719891 tick=625
+  armsim: BRAKE no setpoint for 25.6 ms (last gate tick 289) at -90.0,30.0,-60.0,5.4
+== attempt 1: no armwatch brake (see the lines above for why)
+== attempt 2 of 5: fresh armsim, armgate-inject and armwatch
+  gate mode=ARMED last=OK:-:0 tick=290
+  gate mode=FAULT last=FAULT:R-MON-01:0 tick=889
+  armwatch: BRAKE R-MON-01: joint 3 at 90.5, limits -90.0 to 90.0 (motor tick 687)
+  armsim: BRAKE no setpoint for 70.1 ms (last gate tick 49) at -90.0,30.0,-60.0,0.0
+  armsim: BRAKE no setpoint for 25.9 ms (last gate tick 208) at -90.0,30.0,-60.0,0.0
+  armsim: BRAKE by monitor R-MON-01 joint=3 at -90.0,30.0,-60.0,90.5, 14.4 ms after joint 3 first passed its limit
+== attempt 2: armwatch braked the motor
+  gate mode=ARMED last=OK:-:0 tick=265
+--- run 3
+== attempt 1 of 5: fresh armsim, armgate-inject and armwatch
+  gate mode=ARMED last=OK:-:0 tick=281
+  gate mode=FAULT last=FAULT:R-MON-01:0 tick=871
+  armwatch: BRAKE R-MON-01: joint 3 at 90.3, limits -90.0 to 90.0 (motor tick 662)
+  armsim: BRAKE by monitor R-MON-01 joint=3 at -90.0,30.0,-60.0,90.3, 1.1 ms after joint 3 first passed its limit
+== attempt 1: armwatch braked the motor
+  gate mode=ARMED last=OK:-:0 tick=291
+--- run 4
+== attempt 1 of 5: fresh armsim, armgate-inject and armwatch
+  gate mode=ARMED last=OK:-:0 tick=384
+  gate mode=FAULT last=FAULT:R-MON-01:0 tick=990
+  armwatch: BRAKE R-MON-01: joint 3 at 90.2, limits -90.0 to 90.0 (motor tick 762)
+  armsim: BRAKE no setpoint for 51.1 ms (last gate tick 333) at -90.0,30.0,-60.0,0.0
+  armsim: BRAKE by monitor R-MON-01 joint=3 at -90.0,30.0,-60.0,90.2, 8.6 ms after joint 3 first passed its limit
+== attempt 1: armwatch braked the motor
+  gate mode=ARMED last=OK:-:0 tick=289
+--- run 5
+== attempt 1 of 5: fresh armsim, armgate-inject and armwatch
+  gate mode=ARMED last=OK:-:0 tick=270
+  gate mode=FAULT last=HOLD:R-DL-01:0 tick=840
+  armwatch: BRAKE R-MON-01: joint 3 at 90.3, limits -90.0 to 90.0 (motor tick 636)
+  armsim: BRAKE no setpoint for 55.9 ms (last gate tick 148) at -90.0,30.0,-60.0,0.0
+  armsim: BRAKE no setpoint for 26.4 ms (last gate tick 248) at -90.0,30.0,-60.0,0.0
+  armsim: BRAKE by monitor R-MON-01 joint=3 at -90.0,30.0,-60.0,90.3, 9.5 ms after joint 3 first passed its limit
+== attempt 1: armwatch braked the motor
+  gate mode=ARMED last=OK:-:0 tick=261
+--- run 6
+== attempt 1 of 5: fresh armsim, armgate-inject and armwatch
+  gate mode=ARMED last=OK:-:0 tick=334
+  gate mode=FAULT last=FAULT:R-MON-01:0 tick=966
+  armwatch: BRAKE R-MON-01: joint 3 at 90.4, limits -90.0 to 90.0 (motor tick 747)
+  armsim: BRAKE no setpoint for 28.7 ms (last gate tick 93) at -90.0,30.0,-60.0,0.0
+  armsim: BRAKE no setpoint for 28.7 ms (last gate tick 286) at -90.0,30.0,-60.0,0.0
+  armsim: BRAKE by monitor R-MON-01 joint=3 at -90.0,30.0,-60.0,90.8, 20.7 ms after joint 3 first passed its limit
+== attempt 1: armwatch braked the motor
+Summary with 0.1 deg margin: 19.2, 14.4, 1.1, 8.6, 9.5, 20.7 ms (5 of 6 within 20 ms). Run 5 showed last=HOLD:R-DL-01 in FAULT: fixed in armgate_hold, run 6 shows FAULT:R-MON-01.

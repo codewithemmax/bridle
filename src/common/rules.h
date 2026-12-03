@@ -20,6 +20,7 @@
 #define R_ZONE_03 "R-ZONE-03"
 #define R_GRIP_01 "R-GRIP-01"
 #define R_DL_01 "R-DL-01"
+#define R_MON_01 "R-MON-01" /* S2: armwatch braked the motor; armgate goes FAULT */
 
 #define MSG_FMT_01 "command not understood"
 #define MSG_FMT_02 "value is not a real number in range"

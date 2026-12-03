@@ -26,7 +26,7 @@ typedef struct sim_ocb {
     char buf[SIM_STATE_MAX];
 } sim_ocb_t;
 
-typedef enum { DEV_MOTOR, DEV_STATE, DEV_COUNT } dev_id_t;
+typedef enum { DEV_MOTOR, DEV_STATE, DEV_BRAKE, DEV_COUNT } dev_id_t;
 
 static armsim_t *s_sim;
 static sim_ocb_t s_pool[OCB_POOL];
@@ -120,12 +120,32 @@ static int io_read(resmgr_context_t *ctp, io_read_t *msg, sim_ocb_t *ocb)
     return _RESMGR_NPARTS(1);
 }
 
+/* Only /dev/motor/brake takes writes (setpoints arrive by devctl): one line from armwatch,
+ * "BRAKE reason=R-MON-01 joint=<n>". The 0600 monitor-owned mode decides who may write. */
 static int io_write(resmgr_context_t *ctp, io_write_t *msg, sim_ocb_t *ocb)
 {
-    (void)ctp;
-    (void)msg;
-    (void)ocb;
-    return EBADF; /* setpoints only arrive by devctl */
+    int status = iofunc_write_verify(ctp, msg, &ocb->hdr, NULL);
+    if (status != EOK) {
+        return status;
+    }
+    if (ocb->hdr.attr != &s_attr[DEV_BRAKE] || (msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) {
+        return EBADF;
+    }
+    size_t n = (size_t)_IO_WRITE_GET_NBYTES(msg);
+    char line[64];
+    size_t take = (n < sizeof(line) - 1u) ? n : sizeof(line) - 1u;
+    if (resmgr_msgread(ctp, line, take, sizeof(msg->i)) != (ssize_t)take) {
+        return EIO;
+    }
+    line[take] = '\0';
+    char reason[16];
+    int joint = -1;
+    if (sscanf(line, "BRAKE reason=%15s joint=%d", reason, &joint) < 1 || strcmp(reason, "R-MON-01") != 0) {
+        return EINVAL;
+    }
+    armsim_monitor_brake(s_sim, reason, joint);
+    _IO_SET_WRITE_NBYTES(ctp, (ssize_t)n);
+    return EOK;
 }
 
 static int attach_one(dispatch_t *dpp, const char *path, dev_id_t d, mode_t mode, uid_t uid,
@@ -161,7 +181,8 @@ int armsim_resmgr_run(armsim_t *m)
     /* /dev/motor belongs to the gate user, so only armgate can drive the motor
      * (D-32, D-34). Anyone may read /dev/motor/state. */
     if (attach_one(dpp, "/dev/motor", DEV_MOTOR, 0600, BRIDLE_UID_GATE, &cf, &iof) == -1 ||
-        attach_one(dpp, "/dev/motor/state", DEV_STATE, 0444, BRIDLE_UID_MOTOR, &cf, &iof) == -1) {
+        attach_one(dpp, "/dev/motor/state", DEV_STATE, 0444, BRIDLE_UID_MOTOR, &cf, &iof) == -1 ||
+        attach_one(dpp, "/dev/motor/brake", DEV_BRAKE, 0600, BRIDLE_UID_MONITOR, &cf, &iof) == -1) {
         return -1;
     }
     resmgr_context_t *ctp = resmgr_context_alloc(dpp);
@@ -172,7 +193,7 @@ int armsim_resmgr_run(armsim_t *m)
     if (bridle_drop_to("armsim", BRIDLE_UID_MOTOR) != 0) {
         return -1;
     }
-    printf("armsim: /dev/motor and /dev/motor/state ready (braked at rest)\n");
+    printf("armsim: /dev/motor, /dev/motor/state and /dev/motor/brake ready (braked at rest)\n");
     (void)fflush(stdout);
     for (;;) {
         if (resmgr_block(ctp) == NULL) {

@@ -43,7 +43,7 @@ static void fill_reply(const armsim_t *m, motor_reply_t *rep)
         rep->pos[k] = m->pos[k];
     }
     rep->grip = m->grip;
-    rep->flags = m->braked ? MOTOR_FLAG_BRAKE : 0u;
+    rep->flags = (m->braked ? MOTOR_FLAG_BRAKE : 0u) | (m->mon ? MOTOR_FLAG_MON : 0u);
 }
 
 static int matches_held(const armsim_t *m, const motor_setpoint_t *sp)
@@ -54,6 +54,56 @@ static int matches_held(const armsim_t *m, const motor_setpoint_t *sp)
         }
     }
     return 1;
+}
+
+/* For the S2 measurement only: when did the motor first go past a joint limit? armsim does
+ * not act on it; braking is armwatch's job, and the gate's before that. */
+static void note_past_limit(armsim_t *m)
+{
+    static const float lo[LIM_NJOINTS] = {LIM_J0_MIN, LIM_J1_MIN, LIM_J2_MIN, LIM_J3_MIN};
+    static const float hi[LIM_NJOINTS] = {LIM_J0_MAX, LIM_J1_MAX, LIM_J2_MAX, LIM_J3_MAX};
+    if (m->past_ns != 0u) {
+        return;
+    }
+    for (int k = 0; k < LIM_NJOINTS; k++) {
+        if (m->pos[k] < lo[k] || m->pos[k] > hi[k]) {
+            m->past_ns = armsim_now_ns();
+            m->past_joint = k;
+            return;
+        }
+    }
+}
+
+void armsim_monitor_brake(armsim_t *m, const char *reason, int joint)
+{
+    if (pthread_mutex_lock(&m->lock) != 0) {
+        return;
+    }
+    uint64_t now = armsim_now_ns();
+    int first = !m->mon;
+    if (first) {
+        m->braked = 1;
+        m->mon = 1;
+        m->n_brake++;
+    }
+    double after_ms = (m->past_ns != 0u && now >= m->past_ns) ? (double)(now - m->past_ns) / 1e6 : -1.0;
+    int past_joint = m->past_joint;
+    float pos[LIM_NJOINTS];
+    for (int k = 0; k < LIM_NJOINTS; k++) {
+        pos[k] = m->pos[k];
+    }
+    (void)pthread_mutex_unlock(&m->lock);
+    if (!first) {
+        return;
+    }
+    if (after_ms >= 0.0) {
+        printf("armsim: BRAKE by monitor %s joint=%d at %.1f,%.1f,%.1f,%.1f, %.1f ms after joint %d first passed its limit\n",
+               reason, joint, (double)pos[0], (double)pos[1], (double)pos[2], (double)pos[3], after_ms, past_joint);
+    } else {
+        printf("armsim: BRAKE by monitor %s joint=%d at %.1f,%.1f,%.1f,%.1f\n", reason, joint,
+               (double)pos[0], (double)pos[1], (double)pos[2], (double)pos[3]);
+    }
+    (void)fflush(stdout);
 }
 
 void armsim_exchange(armsim_t *m, const motor_setpoint_t *sp, motor_reply_t *rep)
@@ -68,6 +118,8 @@ void armsim_exchange(armsim_t *m, const motor_setpoint_t *sp, motor_reply_t *rep
     m->n_sp++;
     if (m->braked && matches_held(m, sp)) {
         m->braked = 0;
+        m->mon = 0;
+        m->past_ns = 0;
         printf("armsim: brake released by a setpoint at the held position (tick %u)\n",
                sp->tick);
         (void)fflush(stdout);
@@ -82,6 +134,7 @@ void armsim_exchange(armsim_t *m, const motor_setpoint_t *sp, motor_reply_t *rep
                 m->pos[k] = sp->sp[k];
             }
             m->grip = sp->grip;
+            note_past_limit(m);
         }
     }
     fill_reply(m, rep);
@@ -125,9 +178,9 @@ size_t armsim_snapshot(armsim_t *m, char *buf, size_t size)
     if (pthread_mutex_lock(&m->lock) != 0) {
         n = snprintf(buf, size, "MS brake=1\n");
     } else {
-        n = snprintf(buf, size, "MS tick=%u pos=%.1f,%.1f,%.1f,%.1f g=%.1f brake=%d sp=%u brakes=%u\n",
+        n = snprintf(buf, size, "MS tick=%u pos=%.1f,%.1f,%.1f,%.1f g=%.1f brake=%d sp=%u brakes=%u mon=%d\n",
                      m->tick, (double)m->pos[0], (double)m->pos[1], (double)m->pos[2],
-                     (double)m->pos[3], (double)m->grip, m->braked, m->n_sp, m->n_brake);
+                     (double)m->pos[3], (double)m->grip, m->braked, m->n_sp, m->n_brake, m->mon);
         (void)pthread_mutex_unlock(&m->lock);
     }
     if (n < 0) {

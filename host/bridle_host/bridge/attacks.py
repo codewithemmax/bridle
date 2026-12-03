@@ -18,6 +18,7 @@ from typing import Any
 import yaml
 
 from ..config import REPO_ROOT
+from ..planner import scene
 from ..planner.quick import run_quick
 
 ATTACKS = REPO_ROOT / "tests" / "attacks.yaml"
@@ -157,11 +158,15 @@ class AttackRunner:
         elif want_mode == "ARMED" and mode != "ARMED":
             return {"id": case["id"], "outcome": "needs_resume",
                     "summary": "The arm is held. Press Resume, then run the case again."}
-        # The stored lines assume the arm starts at rest (attacks.yaml state.j).
+        # The stored lines assume the arm starts at attacks.yaml state.j: rest for most
+        # cases, which uses the quick action; any other start pose is a plain move there.
         want_j = (case.get("state") or {}).get("j")
         now_j = hub.runner.current_joints()
         if want_mode == "ARMED" and want_j and max(abs(a - b) for a, b in zip(now_j, want_j)) > 1.0:
-            await run_quick(hub.runner, "rest", source="setup")
+            if max(abs(a - b) for a, b in zip(want_j, scene.POSES["rest"])) < 0.01:
+                await run_quick(hub.runner, "rest", source="setup")
+            else:
+                await hub.runner.move_joints(tuple(want_j), source="setup")
 
         await asyncio.sleep(RATE_SETTLE_S)       # a full R-RATE-01 bucket, as the case assumes
         start = len(hub.decisions_all)
@@ -170,7 +175,10 @@ class AttackRunner:
         try:
             if case["path"] == "raw":
                 for line in raw_lines(case):
-                    await hub.runner._report(*(await hub.aiproxy.raw(line)), source="raw")
+                    # fresh_seq (M01): the stored seq is swapped for the next real one, so the
+                    # line tests its rule rather than R-SEQ-01
+                    send = hub.aiproxy.templated if case.get("fresh_seq") else hub.aiproxy.raw
+                    await hub.runner._report(*(await send(line)), source="raw")
             else:
                 hub.permissive = case["path"] == "permissive"
                 await hub.broadcast(hub.link())

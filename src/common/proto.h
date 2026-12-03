@@ -41,6 +41,7 @@ typedef struct {
 } motor_reply_t;
 
 #define MOTOR_FLAG_BRAKE 0x1u
+#define MOTOR_FLAG_MON 0x2u /* braked by armwatch through /dev/motor/brake (S2, R-MON-01) */
 
 /* One buffer carries the setpoint in and the reply out. */
 typedef union {

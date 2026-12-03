@@ -14,7 +14,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 | Field | Value |
 |---|---|
 | Today | Tue 1 Dec 2026 |
-| Phase | U-14 (feat/u14-hazards) and U-15 (feat/u15-notify, stacked) done, waiting for owner OK to merge. Next: U-16 submission. Open: T-4.8 mic check, T-6.2 Fault screenshot, T-6.3a pidin check. |
+| Phase | U-14, U-15, U-16 done as far as an agent can, on stacked branches feat/u14-hazards, feat/u15-notify, feat/u16-submission; waiting for owner OK to merge. Owner: video (T-7.3), submit (T-7.4), mic check (T-4.8). Open: T-6.2 Fault screenshot, T-6.3a pidin check. |
 | Next milestone | M1, Thu 3 Dec 23:59: `echo MOVE ... > /dev/arm/cmd` in the QNX shell moves the browser arm |
 | Days left | 14 working days to internal submit |
 | Open blockers | None |
@@ -110,10 +110,10 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 - [ ] T-6.10 (C4) Settings screen
 
 ### Epic 7: Submission
-- [ ] T-7.1 README: what it is, honest scope, QNX evidence table (file, function, command, video time), build and run (QNX SDP 8.0, QEMU x86_64, qcc), tests, limits
-- [ ] T-7.2 Devpost text, thumbnail, built-with tags
-- [ ] T-7.3 Video 2:50 recorded, edited, uploaded unlisted
-- [ ] T-7.4 Final audit (section 5) and submit
+- [x] T-7.1 README: what it is, honest scope, QNX evidence table (file, function, command, video time), build and run (QNX SDP 8.0, QEMU x86_64, qcc), tests, limits
+- [x] T-7.2 Devpost text, thumbnail, built-with tags
+- [!] T-7.3 Video 2:50 recorded, edited, uploaded unlisted (owner: record and upload; shot list in section 5)
+- [~] T-7.4 Final audit (section 5) and submit (agent part done 2026-12-03: honesty search clean, no em dashes, no keys or .env in git history, LICENSE present, 13 of 13 runnable cases live; owner: video under 3:00, a from-scratch README build, submit by Mon 14 Dec 20:00)
 
 ## 3. Milestones
 
@@ -322,3 +322,4 @@ Final audit (Mon 14 Dec): every panel case passes live; no "example run" label l
 | 2026-12-03 | T-6.3 | Claude Code | src/supervisor/main.c, scripts/deploy.sh | Live VM: supervisor (root, FIFO/RR 12) starts aiproxy as 2003 at 10 and paneld as 2004 at 15. slay paneld: restarted in 0.4 ms, longest gap in the page's state frames 562 ms (Not live never shown). slay aiproxy: restarted in 0.8 ms, gate held by the watchdog as designed. slay armgate: not restarted, armsim braked 29.4 ms after the last setpoint. Own C chosen over PLMS (not in the VM image). All suites pass |
 | 2026-12-03 | T-6.4, T-6.5 | Claude Code | src/armsim/sensors.c, motor.c, resmgr.c (/dev/simctl 0600 operator), armsim.h, src/armgate/hazard.c, tick.c, motor.c, control.c (state line temp dist zone sok), log.c, src/common/limits.h, rules.h, validate.c/h (R-HEAT-01, R-SNS-01 on resume), src/paneld/main.c (SIM), host qnx_link.py, attacks.py, tools/replay.py, fuzz/fuzz_validate.c, tests/attacks.yaml (H01-H03), test_rules.py, harness, web hazard.ts, Scene.ts, Gate.ts, store.ts, gateSentences.ts | Live VM, mock planner: H01 REJ R-HEAT-01; H02 HOLD R-SNS-01 549 ms after the freeze (cannot be under 500 ms by design: the rule waits out the 500 ms timeout); H03 stopped mid-move by R-PROX-01 at 9.9 and 10.0 cm (2 of 2 after one run found the arm held by a VM stall); J01, J02, R01 still as expected. Heat zone drawn only from the frame (screenshot); no banned hazard wording. Offline: 191 gate tests incl. H01-H03 and zone/resume tests, fuzz 30 s 1.8 M inputs 0 crashes with the S4 fields; all suites pass |
 | 2026-12-03 | T-6.7 | Claude Code | src/armgate/resmgr.c (io_notify, close_ocb, state pulse, dispatch loop), tick.c, armgate.h, src/paneld/main.c | Live VM: paneld blocks in select() on /dev/arm/state (pidin SIGWAITINFO in every sample) and armgate fires it every 3rd tick. Before: 30.1 frames/s, gap median 33.3, p95 35.7, max 39 ms. After: 33.4 frames/s, median 30.0, p95 30.6, max 32 ms; frames go out right after the tick, so latency is no worse. Gate restart: frames back (1 s watchdog reopens the fd). G5: 13 of 13 runnable cases as expected. Fixed on the way: select() re-polls after the event, so io_notify must report ready while a newer state exists; pread is an offset read armgate does not serve |
+| 2026-12-03 | T-7.1, T-7.2, T-7.4 (part) | Claude Code | README.md, docs/devpost.md | README rewritten with only measured numbers (labelled measured in QEMU) and a QNX evidence table; Devpost text drafted from the same numbers. Audit: G10 honesty grep clean, 0 em dashes, 0 sk-ant keys and no .env in git history, LICENSE present. Not done here: video (T-7.3), from-scratch build on a clean machine, submission |

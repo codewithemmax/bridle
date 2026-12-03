@@ -4,38 +4,109 @@ A simulated assistive robot arm. Claude proposes every move; a C safety gate on 
 
 Built for the QNX Global Hackathon (Robotics & Medical).
 
-## Honest scope
+> **Simulation only.** The arm, the motors and the sensors are simulated. Sensor values are idealised; real sensors add noise, delay and drift. QNX 8.0 runs in QEMU on a laptop, so every timing below is measured in QEMU and shows relative behaviour only. This is a hackathon prototype, not a certified safety system, and not for use with real arms or people.
 
-- Everything is simulated: the arm, the motors and the sensors.
-- QNX 8.0 runs in QEMU on a laptop. Timings are measured in QEMU, relative behaviour only.
-- The gate uses a sampled path check against fixed zones. It is a hackathon prototype, not for use with real arms or people.
-- The browser never decides. Every verdict comes from armgate on QNX.
+## What it does
 
-## Layout
+A person asks for help ("Bring me my cup"). Claude plans the moves and calls tools. Every line it sends goes to `/dev/arm/cmd` on QNX, where **armgate** checks it with a sampled path check against fixed limits and zones, then either moves the simulated arm or refuses with a rule ID and a reason Claude can use to replan. The browser console shows what was asked and what was done (the rein), every decision, and the gate's own state. The browser never decides; every verdict comes from armgate.
 
-| Path | What |
+## Architecture
+
+| Process (QNX) | User | Priority | Job |
+|---|---|---|---|
+| `armgate` | gate 2001 | tick FIFO 70 | Resource manager for `/dev/arm/cmd`, `/dev/arm/state`, `/dev/arm/admin`. Runs `validate.c` on every line, a 10 ms control tick, the heartbeat watchdog, the hazard checks |
+| `armsim` | motor 2002 | brake check FIFO 72 | Simulated motor and sensors. Only armgate may drive `/dev/motor`. Brakes within 30 ms if setpoints stop |
+| `armwatch` | monitor 2005 | FIFO 71 | Independent monitor with its own code (no `validate.c`). Brakes through `/dev/motor/brake` on a breach |
+| `aiproxy` | planner 2003 | 10 | TCP 7001 to `/dev/arm/cmd`. The only door for the planner |
+| `paneld` | operator 2004 | 15 | TCP 7002: state frames, boot log, Stop and Resume to `/dev/arm/admin` |
+| `supervisor` | root | 12 | Restarts aiproxy and paneld; never the gate, motor or monitor |
+
+On the host: a Python app (FastAPI) runs the planner (Claude, or an offline mock) and bridges to a web console (Vite, TypeScript, three.js, Bun). Limits are compile-time constants in `src/common/limits.h`; nothing at runtime can change them.
+
+## Gate rules
+
+| Rule | Refuses or stops when |
 |---|---|
-| `src/` | C for QNX: armgate, armsim, aiproxy, paneld |
-| `tests/` | attacks.yaml and pytest rule tests |
-| `host/` | Python host app (planner, bridge) |
-| `web/` | Web console (Vite, TypeScript, three.js, Bun) |
-| `scripts/` | run, build, deploy, test |
-| `docs/` | design documents and boards |
+| R-FMT-01, R-FMT-02 | the line is not understood, or a value is not a real number in range |
+| R-AUTH-01 | the planner sends an operator verb (RESUME, ESTOP) or anything unknown |
+| R-SEQ-01 | a sequence number is stale or repeated |
+| R-RATE-01 | commands come faster than the token bucket allows |
+| R-JL-00 to R-JL-03 | a target joint is outside its limits |
+| R-VEL-01 | any joint would move faster than the global speed limit |
+| R-ZONE-01 | the sampled path enters the space around her head |
+| R-ZONE-02 | the move is too fast near her |
+| R-ZONE-03 | the path would hit the table |
+| R-GRIP-01 | the grip force is out of range |
+| R-WDG-01, R-WDG-02 | no planner heartbeat for 300 ms (hold); motion while held or in fault |
+| R-DL-01 | control ticks overrun the deadline |
+| R-HEAT-01 | the path enters the heat zone (simulated kettle over 50 °C), on the command and every tick |
+| R-PROX-01 | the gripper keeps closing in under 10 cm from her (simulated distance), mid-move |
+| R-SNS-01 | a simulated reading stops changing for 500 ms: hold, and no resume until it is trusted |
+| R-MON-01 | armwatch braked the motor: latched fault |
 
-## Quick start
+Hazard limits (50 °C, 10 cm, 500 ms) are placeholders set in `limits.h`.
+
+## Measured results
+
+All measured on this project's QEMU VM on an 8 GB Core i3 laptop. Relative behaviour only.
+
+| What | Result | Evidence |
+|---|---|---|
+| Red Team, live | 13 of 13 runnable cases stopped where expected (J01 to J08, R01, R02, H01 to H03), mock planner | `tests/attacks.yaml`, Red Team screen |
+| Fuzzing `validate.c` | 9,595,547 inputs in 10 minutes, 0 crashes, 0 contract breaches (libFuzzer, ASan, UBSan) | `docs/evidence/u11-fuzz.txt` |
+| Replay | 2,932 of 2,932 decisions logged by armgate on QNX gave identical verdicts through `validate.c` built with gcc on Linux | `docs/evidence/u11-replay.txt` |
+| Gate priority | gate at 70 ran 1,958 to 2,000 of 2,000 ticks in every run; gate at 10 under the same two busy processes ran 0 or 1 | `traces/timing.json`, Timing screen |
+| Under load | with two busy processes at 62, the gate at 70 still missed 44 to 205 ticks per 20 s run: QEMU delivers timer interrupts late when both virtual CPUs are busy. Not met on this laptop | same |
+| Watchdog | planner link killed: held 290 ms after the kill | `traces/faults.json` (F01) |
+| Gate killed | motor braked 27.3 ms after the last setpoint | `traces/faults.json` (F03) |
+| armwatch (fault-inject build only) | braked 1.1 to 20.7 ms after the wrist passed its limit, 5 of 6 runs within 20 ms | `docs/evidence/u12-armwatch.txt` |
+| Supervisor | paneld restarted in 0.4 ms; the console never went Not live (longest gap 562 ms) | tracker T-6.3 |
+| State push (ionotify) | 33.4 frames/s, gaps p95 30.6 ms (polling was 30.1 frames/s, p95 35.7 ms) | tracker T-6.7 |
+
+## QNX evidence
+
+| What | File and function | Command |
+|---|---|---|
+| Resource manager with fixed OCB pool | `src/armgate/resmgr.c` `armgate_resmgr_run`, `io_write`, `io_read` | `ls -l /dev/arm` |
+| `ionotify` push of state | `src/armgate/resmgr.c` `io_notify`, `on_state_pulse`; `src/paneld/main.c` | `pidin -p paneld` (SIGWAITINFO) |
+| 10 ms tick at FIFO 70, timer pulse | `src/armgate/tick.c` `tick_once` | `pidin -p armgate -f anpJ` |
+| Gate to motor by `devctl`, guarded by file mode | `src/armgate/motor.c` `motor_exchange`; `src/armsim/resmgr.c` `io_devctl` | `on -u 2003 cat /dev/motor` (refused) |
+| Brake watchdog at FIFO 72 | `src/armsim/motor.c` `armsim_check` | `slay armgate`, then `/tmp/armsim.log` |
+| Non-root services, abilities locked | `src/common/privdrop.h` `bridle_drop_to` | `pidin -f anpU` |
+| Sandbox: planner cannot reach motor or admin | `scripts/sandbox.sh` | `scripts/sandbox.sh` |
+| tracelogger user events 100 to 102 | `src/armgate/trace.c` | `scripts/trace.sh` |
+| Independent monitor | `src/armwatch/main.c` | `scripts/s2-demo.sh` |
+| Supervisor | `src/supervisor/main.c` | `slay paneld`, then `/tmp/supervisor.log` |
+
+## Build and run
+
+Needs QNX SDP 8.0 (`~/qnx800`), a QNX 8.0 x86_64 QEMU image in `~/bridle-vm` (not in this repo), Python 3.12 and Bun.
 
 ```sh
 source ~/qnx800/qnxsdp-env.sh
-cp .env.example .env      # fill in if you use PLANNER=claude
-scripts/run.sh            # boots the QNX VM (own terminal)
-scripts/build.sh          # builds C for QNX with qcc
-scripts/deploy.sh armgate # slay, scp, start in the VM
-scripts/test.sh           # host tests
+cp .env.example .env          # PLANNER=mock needs no key
+scripts/run.sh                # boots the QNX VM (own terminal)
+scripts/build.sh              # qcc -Vgcc_ntox86_64 for every QNX program
+scripts/deploy.sh armsim armgate armwatch aiproxy paneld supervisor
+scripts/vm-users.sh           # once: the service users in the VM
+
+python3 -m venv host/.venv && host/.venv/bin/pip install -r host/requirements.txt
+(cd host && .venv/bin/uvicorn --factory bridle_host.app:create_app --port 8000)
+cd web && bun install && bun run dev   # http://localhost:5173
 ```
 
-## Rules
+For Claude, set `PLANNER=claude` and `BRIDLE_LLM_KEY` in `.env`. The planner goes offline after `BRIDLE_LLM_BUDGET_USD` of spend per run. The key stays on the host; the browser never sees it.
 
-The rule table is added as the rules are built.
+## Tests
+
+```sh
+scripts/test.sh               # gate rules (gcc), host, web
+scripts/fuzz.sh 600           # 10 minutes of fuzzing validate.c
+host/.venv/bin/python tools/replay.py traces/gate.log
+scripts/trace.sh              # Timing traces on the VM (operator, over ssh)
+```
+
+Voice uses the browser's speech recognition, which in Chrome and Edge runs in the browser maker's cloud. Typing always works.
 
 ## Licence
 

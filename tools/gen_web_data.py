@@ -49,6 +49,13 @@ def main() -> int:
     (OUT / "limits.json").write_text(json.dumps(lim, indent=2) + "\n")
     cases = attacks()
     (OUT / "attacks.json").write_text(json.dumps(cases, indent=2) + "\n")
+    # Timing (T-5.4): the parsed traces as a static file the page fetches. Not imported as a
+    # module: tsc would type 24 000 numbers one by one.
+    timing = ROOT / "traces" / "timing.json"
+    data_dir = ROOT / "web" / "public" / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    (data_dir / "timing.json").write_text(timing.read_text() if timing.exists() else
+                                          json.dumps({"label": "", "example": False, "runs": []}) + "\n")
     places = poses()
     (OUT / "poses.json").write_text(json.dumps(places, indent=2) + "\n")
     print(f"gen_web_data: {len(lim)} limits, {len(cases)} attack cases, {len(places)} places -> {OUT.relative_to(ROOT)}")

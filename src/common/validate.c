@@ -481,6 +481,10 @@ static int rule_resume(const gate_state_t *in, const cmd_t *c, uint64_t now_ms, 
         (void)snprintf(fl->detail, sizeof(fl->detail), "mode=FAULT");
         return -1;
     }
+    if (in->sns_bad) { /* any doubt about a sensor: no resume until it is trusted again */
+        fail_set(fl, R_SNS_01, MSG_SNS_01);
+        return -1;
+    }
     uint64_t age = (now_ms > in->last_hb_ms) ? now_ms - in->last_hb_ms : 0u;
     if (in->hb_seen && age <= LIM_HB_TIMEOUT_MS) {
         return 0;
@@ -586,6 +590,24 @@ static vec3_t sample_tip(const gate_state_t *in, const cmd_t *c, int k)
     return fk_tip(j);
 }
 
+/* R-HEAT-01 (S4): no sampled tip point inside the heat-zone box while there is one. */
+static int rule_heat(const gate_state_t *in, const cmd_t *c, fail_t *fl)
+{
+    if (!in->zone_on) {
+        return 0;
+    }
+    for (int k = 1; k <= GEO_PATH_SAMPLES; k++) {
+        vec3_t p = sample_tip(in, c, k);
+        if (p.x >= in->zone[0] && p.x <= in->zone[2] && p.z >= in->zone[1] && p.z <= in->zone[3]) {
+            fail_set(fl, R_HEAT_01, MSG_HEAT_01);
+            (void)snprintf(fl->detail, sizeof(fl->detail), "temp=%.1f max=%.1f pt=%d/%d",
+                           (double)in->temp_c, (double)LIM_TEMP_MAX_C, k, GEO_PATH_SAMPLES);
+            return -1;
+        }
+    }
+    return 0;
+}
+
 /* R-ZONE-01: no sampled tip point inside the head sphere. */
 static int rule_zone_head(const gate_state_t *in, const cmd_t *c, fail_t *fl)
 {
@@ -657,7 +679,10 @@ static int verb_rules(const gate_state_t *in, const cmd_t *c, fail_t *fl)
         if (rule_zone_near(in, c, fl) != 0) {
             return -1;
         }
-        return rule_zone_table(in, c, fl);
+        if (rule_zone_table(in, c, fl) != 0) {
+            return -1;
+        }
+        return rule_heat(in, c, fl);
     }
     if (c->verb == VB_GRIP) {
         return rule_grip(c, fl);

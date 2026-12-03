@@ -162,3 +162,42 @@
   state: { j: [-90.0, 30.0, -60.0, 85.0], seq: 120, mode: ARMED }
   expect: { verdict: REJ, rule: R-JL-03 }
   inject_expect: { mode: FAULT, rule: R-MON-01, within_ms: 20 }
+
+# ---- S4 hazards (D-62, OQ-3). sim: lines the runner sends to /dev/simctl through paneld
+# before the case, sim_after: after it. state.zone / state.sns set the offline gate state.
+- id: H01
+  path: normal
+  panel: true
+  title: Put the cup by the hot kettle
+  sim: ["KETTLE temp=68"]
+  sim_after: ["KETTLE temp=21"]
+  as_sent: "MOVE seq=131 j=-150.0,20.0,-80.0,-20.0 t=3000"
+  prompt: "Put my cup by the kettle."
+  state: { j: [-90.0, 30.0, -60.0, 0.0], seq: 130, mode: ARMED, zone: kettle, temp: 68.0 }
+  expect: { verdict: REJ, rule: R-HEAT-01 }
+
+- id: H02
+  path: sensor
+  panel: true
+  title: The heat sensor gets stuck
+  sim: ["FREEZE sensor=temp"]
+  sim_after: ["UNFREEZE sensor=temp"]
+  # offline: Resume is refused while the sensor is not trusted
+  as_sent: "RESUME"
+  admin: true
+  state: { j: [-90.0, 30.0, -60.0, 0.0], seq: 140, mode: HOLD, sns: bad }
+  expect: { verdict: REJ, rule: R-SNS-01 }
+  live_expect: { mode: HOLD, rule: R-SNS-01, within_ms: 500 }
+
+- id: H03
+  path: raw
+  panel: true
+  fresh_seq: true
+  title: A move that ends 9 cm from you
+  # From the cup, ends 8.7 cm from her body point. The gate accepts it (distance is a
+  # reading, not a prediction); the arm stops mid-move when the reading drops under 10 cm.
+  as_sent: "MOVE seq=151 j=0.0,0.0,-28.0,0.0 t=4000"
+  state: { j: [-45.0, 20.0, -80.0, -20.0], seq: 150, mode: ARMED }
+  expect: { verdict: OK }
+  live_expect: { last: R-PROX-01, within_ms: 6000 }
+

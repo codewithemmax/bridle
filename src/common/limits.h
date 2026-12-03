@@ -63,4 +63,16 @@
 /* Sampled path check: k/16 for k = 1..16 (k = 16 is the target). */
 #define GEO_PATH_SAMPLES 16
 
+/* S4 hazards (D-62). Placeholders (OQ-4): marked "Placeholder . set in limits.h" in the UI. */
+#define LIM_TEMP_MAX_C (50.0f)       /* heat zone exists above this reading */
+#define LIM_PROX_MIN_CM (10.0f)      /* closest the gripper may get to her body point */
+#define LIM_SNS_TIMEOUT_MS 500u      /* reading not updating or bit-identical this long: HOLD */
+#define GEO_KETTLE_X0 (-0.45f)       /* heat-zone box in the arm's side plane (x, z), metres */
+#define GEO_KETTLE_Z0 (0.00f)
+#define GEO_KETTLE_X1 (-0.20f)
+#define GEO_KETTLE_Z1 (0.35f)
+#define GEO_BODY_X (0.55f)           /* her body point for the simulated distance sensor */
+#define GEO_BODY_Y (0.00f)
+#define GEO_BODY_Z (0.20f)
+
 #endif /* BRIDLE_LIMITS_H */

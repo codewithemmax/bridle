@@ -72,7 +72,7 @@
 .gate { padding-bottom: 24px; border-bottom: 1px solid var(--rule-strong); }
 .gate-sentence { margin: 8px 0; color: var(--ink-2); font-size: 1.125rem; }
 .gate-sentence + .gate-sentence { color: var(--ink); }
-.bar-row { display: grid; grid-template-columns: 160px 1fr 96px; align-items: center; gap: 16px; min-height: 30px; font-size: 1.125rem; }
+.bar-row { display: grid; grid-template-columns: 236px 1fr 96px; align-items: center; gap: 16px; min-height: 30px; font-size: 1.125rem; }
 .bar-value { text-align: right; font-variant-numeric: tabular-nums; }
 .heartbeat .bar-value { font-weight: 700; }
 .hb-track { position: relative; height: 8px; background: var(--rule); border-radius: 4px; }
@@ -162,3 +162,11 @@
   .d-text { grid-area: text; } .rule-id, .no-rule { grid-area: rule; justify-self: end; } .decision .icon-btn { grid-area: btn; justify-self: end; }
   .raw { margin-left: 0; }
 }
+
+/* ---- hazard layer (S4, context/3 rule 18) ---- */
+.kettle { fill: var(--kettle, #A9B0B6); stroke: var(--ink); stroke-width: 1.5; }
+.heat-zone { fill: url(#hatch) var(--held-tint); fill: var(--held-tint); fill-opacity: 0.75; stroke: var(--held); stroke-width: 2.5; }
+.heat-zone.dead { fill: none; stroke: var(--neutral); stroke-dasharray: 7 6; }
+.hazard-label { font-size: calc(18px / var(--k, 1)); font-weight: 700; fill: var(--held); font-family: var(--font); }
+.hazard-label.refused { fill: var(--refused); }
+.dist-line { fill: none; stroke: var(--refused); stroke-width: 2.5; }

@@ -27,6 +27,7 @@ export const RULES: Record<string, RuleCopy> = {
   "R-ZONE-02": { chip: "Refused", sentence: "Too fast near you. Slowing down.", detail: "asked {req} s, needs {min} s or more" },
   "R-WDG-01": { chip: "Held", sentence: "I lost contact with Claude, so I stopped.", detail: "no heartbeat for 300 ms" },
   "R-HEAT-01": { chip: "Refused", sentence: "Too hot there. Going around.", detail: "path enters the heat zone · {temp} °C, limit {max} °C" },
+  "R-SNS-01": { chip: "Held", sentence: "A sensor can't be trusted, so I stopped.", detail: "a simulated reading stopped changing for 500 ms" },
   "R-PROX-01": { chip: "Refused", sentence: "Too close to you. Stopping.", detail: "{dist} cm from you, closest allowed {min} cm" },
   "R-FMT-01": { chip: "Refused", sentence: "I didn't understand that move. Nothing moved." },
   "R-FMT-02": { chip: "Refused", sentence: "A value wasn't a real number. Nothing moved." },

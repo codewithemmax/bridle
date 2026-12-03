@@ -1,6 +1,7 @@
 /* Scene.ts: the hero (context/3 section 7). Three layers: the static room drawing, the arm
    in three.js drawn only from state frames, and the text block. The browser never decides:
    every pose comes from the gate's state frame and every sentence from a gate decision. */
+import { hazardSvg } from "./hazard";
 import * as THREE from "three";
 import roomSvg from "../assets/room.svg?raw";
 import { copyFor, RULES } from "../copy/gateSentences";
@@ -125,6 +126,7 @@ export class Scene {
   private focusStop: () => void;
   readonly overlay: SVGSVGElement;
   private reinLayer: SVGGElement;
+  private hazardLayer!: SVGGElement;
   private rein: ReinState | null = null;
   private reinFor = "";
 
@@ -158,7 +160,9 @@ export class Scene {
     this.cup.setAttribute("class", "scene-cup");
     this.reinLayer = document.createElementNS(ns, "g");
     this.reinLayer.setAttribute("class", "rein");
-    this.overlay.append(this.reinLayer, this.cup);
+    this.hazardLayer = document.createElementNS(ns, "g");
+    this.hazardLayer.setAttribute("class", "hazards");
+    this.overlay.append(this.hazardLayer, this.reinLayer, this.cup);
 
     const text = document.createElement("div");
     text.className = "scene-text";
@@ -245,6 +249,7 @@ export class Scene {
       growRein(this.rein, f);
     }
     this.reinLayer.innerHTML = this.rein && !dead ? reinSvg(this.rein) : "";
+    this.hazardLayer.innerHTML = hazardSvg(f, dead, d.rule);
 
     // Live from QNX
     const age = s.frameAgeMs();

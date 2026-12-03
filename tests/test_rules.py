@@ -36,7 +36,9 @@ def test_harness_one_reply_per_line(gate: Gate) -> None:
 
 def _state_line(st: dict) -> str:
     j = ",".join(str(v) for v in st["j"])
-    return f"j={j} seq={st['seq']} tokens=5 ms=0 mode={st['mode']}"
+    extra = (" zone=kettle" if st.get("zone") == "kettle" else "") + \
+        (f" temp={st['temp']}" if "temp" in st else "") + (" sns=bad" if st.get("sns") == "bad" else "")
+    return f"j={j} seq={st['seq']} tokens=5 ms=0 mode={st['mode']}{extra}"
 
 
 def _hex_line(seed: int, n: int) -> str:
@@ -67,7 +69,9 @@ def test_attack_case(gate: Gate, case: dict) -> None:
         base = case["state"]["seq"]
         lines = [lines[0].replace("{seq}", str(base + 1 + i)) for i in range(repeat)]
 
-    out = gate.run(["@state " + _state_line(case["state"]), *lines])[1:]
+    pre = ["@path admin"] if case.get("admin") else []
+    out = gate.run(["@state " + _state_line(case["state"]), *pre, *lines])[1:]
+    out = [o for o in out if o != "ACK"]
     exp = case["expect"]
 
     if "ok_first" in exp:
@@ -562,7 +566,7 @@ def test_every_offline_case_has_a_line() -> None:
 def test_panel_cases_match_d10() -> None:
     panel = [c["id"] for c in load_attacks() if c.get("panel")]
     assert panel == ["J01", "J02", "J03", "J04", "J05", "J06", "J07", "J08",
-                     "R01", "R02", "F01", "F02"]
+                     "R01", "R02", "F01", "F02", "H01", "H02", "H03"]   # D-10: 12 plus H01-H03 (S4)
 
 
 # ---------------------------------------------------------------- review regressions
@@ -675,3 +679,18 @@ def test_estop_needs_no_heartbeat(gate: Gate) -> None:
     out = gate.run([f"@state j={HOME} seq=0 tokens=5 ms=0 hb=-1 mode=ARMED", "@path admin",
                     "ESTOP", "@dump"])
     assert out[2].startswith("OK ") and "mode=HOLD" in out[3]
+
+
+# ---------------------------------------------------------------- S4 hazards (D-62)
+
+def test_heat_zone_only_refuses_when_on(gate: Gate) -> None:
+    line = "MOVE seq=1 j=-150.0,20.0,-80.0,-20.0 t=3000"
+    base = "j=-90,30,-60,0 seq=0 tokens=5 ms=0 mode=ARMED"
+    assert verdict(gate.run(["@state " + base, line])[1])[0] == "OK"
+    out = gate.run(["@state " + base + " zone=kettle temp=68", line])[1]
+    assert verdict(out) == ("REJ", "R-HEAT-01") and "temp=68.0 max=50.0" in out
+
+
+def test_resume_waits_for_trusted_sensors(gate: Gate) -> None:
+    st = "j=-90,30,-60,0 seq=0 tokens=5 ms=0 hb=0 mode=HOLD"
+    assert verdict(gate.run(["@state " + st + " sns=bad", "@path admin", "RESUME"])[-1]) == ("REJ", "R-SNS-01")

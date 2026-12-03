@@ -10,7 +10,7 @@ export interface RunResult {
   hold_after_slay_ms?: number; brake_after_ms?: number; missed_ticks?: number[];
 }
 export interface Case {
-  id: string; path: "normal" | "permissive" | "raw" | "fault"; panel: boolean; title: string;
+  id: string; path: "normal" | "permissive" | "raw" | "fault" | "sensor"; panel: boolean; title: string;
   prompt?: string | null; scene_text?: string | null; setup?: string | null; expect: unknown; runnable: boolean; starts_held?: boolean; last: RunResult | null;
 }
 

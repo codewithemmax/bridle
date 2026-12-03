@@ -34,6 +34,7 @@ void armsim_init(armsim_t *m)
         m->pos[k] = rest[k];
     }
     m->braked = 1; /* braked until the gate sends a matching setpoint */
+    armsim_sensors_init(m);
 }
 
 static void fill_reply(const armsim_t *m, motor_reply_t *rep)
@@ -44,6 +45,10 @@ static void fill_reply(const armsim_t *m, motor_reply_t *rep)
     }
     rep->grip = m->grip;
     rep->flags = (m->braked ? MOTOR_FLAG_BRAKE : 0u) | (m->mon ? MOTOR_FLAG_MON : 0u);
+    rep->temp_c = m->temp_c;
+    rep->temp_seq = m->temp_seq;
+    rep->dist_cm = m->dist_cm;
+    rep->dist_seq = m->dist_seq;
 }
 
 static int matches_held(const armsim_t *m, const motor_setpoint_t *sp)
@@ -137,6 +142,7 @@ void armsim_exchange(armsim_t *m, const motor_setpoint_t *sp, motor_reply_t *rep
             note_past_limit(m);
         }
     }
+    armsim_sensors_update(m);
     fill_reply(m, rep);
     (void)pthread_mutex_unlock(&m->lock);
 }

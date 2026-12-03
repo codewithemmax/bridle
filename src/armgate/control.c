@@ -138,18 +138,31 @@ static long long hb_age(const armgate_t *g)
     return (now > g->st.last_hb_ms) ? (long long)(now - g->st.last_hb_ms) : 0;
 }
 
+static const char *zone_text(const armgate_t *g, char *z, size_t size)
+{
+    if (!g->st.zone_on) {
+        return "none";
+    }
+    (void)snprintf(z, size, "%.2f,%.2f,%.2f,%.2f", (double)g->st.zone[0], (double)g->st.zone[1],
+                   (double)g->st.zone[2], (double)g->st.zone[3]);
+    return z;
+}
+
 size_t armgate_snapshot(armgate_t *g, char *buf, size_t size)
 {
+    char zbuf[48];
     int n;
     if (pthread_mutex_lock(&g->lock) != 0) {
         n = snprintf(buf, size, "ST mode=FAULT\n");
     } else {
         n = snprintf(buf, size,
                      "ST tick=%u mode=%s j=%.1f,%.1f,%.1f,%.1f g=%.1f hb=%lld jit=%u jmax=%u "
-                     "miss=%u ok=%u rej=%u last=%s frac=%.2f\n",
+                     "miss=%u ok=%u rej=%u last=%s frac=%.2f temp=%.1f dist=%.1f zone=%s sok=%d,%d\n",
                      g->tick, mode_name(g->st.mode), (double)g->st.j[0], (double)g->st.j[1],
                      (double)g->st.j[2], (double)g->st.j[3], (double)g->st.grip, hb_age(g), g->jit_us,
-                     g->jmax_us, g->miss, g->n_ok, g->n_rej, g->last, (double)g->frac);
+                     g->jmax_us, g->miss, g->n_ok, g->n_rej, g->last, (double)g->frac,
+                     (double)g->temp.val, (double)g->dist.val, zone_text(g, zbuf, sizeof(zbuf)),
+                     !g->temp.bad, !g->dist.bad);
         (void)pthread_mutex_unlock(&g->lock);
     }
     if (n < 0) {

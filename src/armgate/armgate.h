@@ -23,7 +23,15 @@
 #define ARMGATE_DL_RUN LIM_DL_RUN
 
 #define ARMGATE_LAST_MAX 40
-#define ARMGATE_STATE_MAX 256
+#define ARMGATE_STATE_MAX 320
+
+typedef struct { /* one simulated sensor as the gate sees it (S4) */
+    int seen;
+    int bad;
+    uint32_t seq;
+    float val;
+    uint64_t changed_ms;
+} armgate_sensor_t;
 
 typedef struct {
     pthread_mutex_t lock;
@@ -42,6 +50,8 @@ typedef struct {
     uint32_t jmax_us;            /* worst tick lateness */
     uint32_t miss;               /* tick overruns */
     uint32_t overrun_run;        /* overruns in a row, for R-DL-01 */
+    armgate_sensor_t temp;       /* S4 readings (hazard.c) */
+    armgate_sensor_t dist;
 } armgate_t;
 
 /* control.c */
@@ -62,7 +72,10 @@ void armgate_hold(armgate_t *g, const char *rule); /* caller holds the lock */
 
 /* motor.c: devctl link to armsim (D-32). 0 on success, -1 on any failure. */
 int motor_open(float pos[LIM_NJOINTS], float *grip);
-int motor_exchange(uint32_t tick, const float sp[LIM_NJOINTS], float grip,
+/* hazard.c (S4): caller holds the lock */
+void armgate_hazards(armgate_t *g, const motor_reply_t *r, uint64_t now_ms);
+
+int motor_exchange(uint32_t tick, const float sp[LIM_NJOINTS], float grip, motor_reply_t *full,
                    float pos[LIM_NJOINTS], float *grip_out, uint32_t *flags);
 /* Latch FAULT (D-30): stop where the arm is; caller holds the lock. */
 void armgate_fault(armgate_t *g, const char *why);

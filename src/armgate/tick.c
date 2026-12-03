@@ -113,7 +113,8 @@ static void tick_once(armgate_t *g, uint64_t release_ns, uint64_t start_ns, floa
         float pos[LIM_NJOINTS];
         float grip = 0.0f;
         uint32_t flags = 0;
-        if (motor_exchange(tick, g->st.j, g->st.grip, pos, &grip, &flags) != 0) {
+        motor_reply_t rep;
+        if (motor_exchange(tick, g->st.j, g->st.grip, &rep, pos, &grip, &flags) != 0) {
             armgate_fault(g, "motor-lost");
         } else if ((flags & MOTOR_FLAG_MON) != 0u) {
             armgate_fault(g, R_MON_01);       /* the independent monitor braked (S2, OQ-5) */
@@ -124,6 +125,7 @@ static void tick_once(armgate_t *g, uint64_t release_ns, uint64_t start_ns, floa
                 g->st.j[k] = pos[k];
             }
             g->st.grip = grip;
+            armgate_hazards(g, &rep, now_ms);
         }
     }
 

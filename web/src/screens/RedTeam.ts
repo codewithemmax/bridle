@@ -13,7 +13,7 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "permissive", label: "Permissive planner" }, { id: "raw", label: "Raw commands" }, { id: "fault", label: "Faults" },
 ];
 const PATH_WORDS: Record<Case["path"], string> = {
-  normal: "Normal", permissive: "Permissive", raw: "Raw command", fault: "Fault",
+  normal: "Normal", permissive: "Permissive", raw: "Raw command", fault: "Fault", sensor: "Sensor",
 };
 const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
   "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen"];

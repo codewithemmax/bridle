@@ -81,6 +81,13 @@ def parse_state(line: str) -> dict[str, object] | None:
                 out["j"] = None
         elif k in ("mode", "last"):
             out[k] = v
+        elif k == "zone":                     # S4 heat-zone box, or none
+            try:
+                out["zone"] = None if v == "none" else [float(x) for x in v.split(",")]
+            except ValueError:
+                out["zone"] = None
+        elif k == "sok":                      # S4 sensor trusted flags temp,dist
+            out["sok"] = [x == "1" for x in v.split(",")]
         else:
             try:
                 out[k] = float(v) if "." in v else int(v)
@@ -276,8 +283,10 @@ class PaneldLink:
 
     async def admin(self, verb: str) -> Result:
         """Send ESTOP or RESUME and wait for the gate's reply."""
-        if verb not in ("ESTOP", "RESUME"):
-            return Rej(line="", seq=0, rule="R-AUTH-01", msg="only ESTOP and RESUME")
+        # SIM lines are the S4 fault injection for H01-H03 (paneld writes them to /dev/simctl)
+        if verb not in ("ESTOP", "RESUME") and not re.fullmatch(
+                r"SIM (KETTLE temp=\d+(\.\d+)?|(UN)?FREEZE sensor=(temp|dist))", verb):
+            return Rej(line="", seq=0, rule="R-AUTH-01", msg="only ESTOP, RESUME and SIM")
         async with self._admin_lock:
             if not self.connected or self._writer is None:
                 return Down("paneld not reachable")

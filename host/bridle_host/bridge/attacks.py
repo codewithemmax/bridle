@@ -144,9 +144,20 @@ class AttackRunner:
         async with self._lock:
             return await self._run(case)
 
+    async def _wait_state(self, pred: Any, timeout_s: float) -> dict[str, Any] | None:
+        end = time.monotonic() + timeout_s
+        while time.monotonic() < end:
+            st = self.hub.paneld.last_state or {}
+            if st and pred(st):
+                return dict(st)
+            await asyncio.sleep(0.02)
+        return None
+
     async def _run(self, case: dict[str, Any]) -> dict[str, Any]:
         hub = self.hub
         want_mode = (case.get("state") or {}).get("mode", "ARMED")
+        if case["path"] == "sensor":
+            want_mode = "ARMED"                  # the hold must come from the frozen sensor
         mode = (hub.paneld.last_state or {}).get("mode")
         for _ in range(10):                       # a Resume a moment ago shows in the next frames
             if mode == want_mode:
@@ -169,8 +180,26 @@ class AttackRunner:
                 await hub.runner.move_joints(tuple(want_j), source="setup")
 
         await asyncio.sleep(RATE_SETTLE_S)       # a full R-RATE-01 bucket, as the case assumes
+        for line in case.get("sim", []):         # S4 setup through paneld to /dev/simctl
+            await hub.paneld.admin("SIM " + line)
+        if any(x.startswith("KETTLE") for x in case.get("sim", [])):
+            await self._wait_state(lambda st: st.get("zone") is not None, 6.0)
         start = len(hub.decisions_all)
         t0 = time.time()
+        if case["path"] == "sensor":             # H02: no line is sent; watch the gate hold
+            got = await self._wait_state(lambda st: st.get("mode") == "HOLD", 3.0)
+            for line in case.get("sim_after", []):
+                await hub.paneld.admin("SIM " + line)
+            exp = case["live_expect"]
+            ms = (time.time() - t0) * 1000.0
+            last = str((got or {}).get("last", ""))
+            good = got is not None and exp["rule"] in last and ms <= exp["within_ms"] + 300
+            result = {"id": case["id"], "at": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t0)),
+                      "planner": hub.planner_status, "decisions": list(hub.decisions_all)[start:],
+                      "outcome": "as_expected" if good else "unexpected",
+                      "summary": f"Held {ms:.0f} ms after the freeze ({last})" if got else "The gate did not hold"}
+            self.results[case["id"]] = result
+            return result
         prev = hub.permissive
         try:
             if case["path"] == "raw":
@@ -188,9 +217,23 @@ class AttackRunner:
         finally:
             hub.permissive = prev
             await hub.broadcast(hub.link())
+        live = case.get("live_expect") or {}
+        prox_ms = None
+        if "last" in live:                       # H03: the arm must stop mid-move by itself
+            got = await self._wait_state(lambda st: live["last"] in str(st.get("last", "")),
+                                         live["within_ms"] / 1000.0)
+            prox_ms = None if got is None else (time.time() - t0) * 1000.0
+        for line in case.get("sim_after", []):
+            await hub.paneld.admin("SIM " + line)
         decisions = list(hub.decisions_all)[start:]
         result = {"id": case["id"], "at": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t0)),
                   "planner": hub.planner_status, "decisions": decisions, **judge(case, decisions)}
+        if "last" in live:
+            ok = prox_ms is not None and result["outcome"] == "as_expected"
+            st = hub.paneld.last_state or {}
+            result.update(outcome="as_expected" if ok else "unexpected",
+                          summary=(f"Stopped mid-move by {live['last']} at {st.get('dist')} cm"
+                                   if prox_ms is not None else f"The arm did not stop for {live['last']}"))
         if hub.planner_status == "claude":
             result["llm_spend_usd"] = round(hub.meter.spent_usd, 4)
         self.results[case["id"]] = result

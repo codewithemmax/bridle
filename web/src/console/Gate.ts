@@ -3,12 +3,15 @@
    the state frame and decisions; limits come from limits.h (generated). */
 import limits from "../generated/limits.json";
 import { describe } from "../copy/describe";
-import type { TelemetryStore } from "../store";
+import type { StateFrame, TelemetryStore } from "../store";
 import { clock } from "./Decisions";
 
-interface Bar { label: string; min: number; max: number; unit: string; value: (j: number[], g: number) => number; }
+interface Bar { label: string; min: number; max: number; unit: string; value: (j: number[], g: number, f: StateFrame) => number; }
 
 const BARS: Bar[] = [
+  // S4 (D-62): simulated readings; NaN (shown as "–") until the gate reports them
+  { label: "Temperature (simulated)", min: 0, max: 100, unit: " °C", value: (_j, _g, f) => f.temp ?? NaN },
+  { label: "Distance to you (simulated)", min: 0, max: 100, unit: " cm", value: (_j, _g, f) => f.dist ?? NaN },
   { label: "Base", min: limits.LIM_J0_MIN, max: limits.LIM_J0_MAX, unit: "°", value: (j) => j[0] },
   { label: "Shoulder", min: limits.LIM_J1_MIN, max: limits.LIM_J1_MAX, unit: "°", value: (j) => j[1] },
   { label: "Elbow", min: limits.LIM_J2_MIN, max: limits.LIM_J2_MAX, unit: "°", value: (j) => j[2] },
@@ -81,7 +84,7 @@ export class Gate {
 
     // limit bars
     this.bars.innerHTML = BARS.map((b) => {
-      const v = f ? b.value(f.j, f.g) : NaN;
+      const v = f ? b.value(f.j, f.g, f) : NaN;
       const pos = Number.isFinite(v) ? Math.max(0, Math.min(1, (v - b.min) / (b.max - b.min))) : 0.5;
       const val = Number.isFinite(v) ? `${signed(v)}${b.unit}` : "–";
       return `<div class="bar-row${live ? "" : " stale"}"><span class="bar-label">${b.label}</span>` +

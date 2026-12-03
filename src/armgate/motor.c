@@ -44,7 +44,7 @@ int motor_open(float pos[LIM_NJOINTS], float *grip)
     return 0;
 }
 
-int motor_exchange(uint32_t tick, const float sp[LIM_NJOINTS], float grip,
+int motor_exchange(uint32_t tick, const float sp[LIM_NJOINTS], float grip, motor_reply_t *full,
                    float pos[LIM_NJOINTS], float *grip_out, uint32_t *flags)
 {
     if (s_fd == -1) {
@@ -66,5 +66,8 @@ int motor_exchange(uint32_t tick, const float sp[LIM_NJOINTS], float grip,
     }
     *grip_out = msg.rep.grip;
     *flags = msg.rep.flags;
+    if (full != NULL) {
+        *full = msg.rep;
+    }
     return 0;
 }

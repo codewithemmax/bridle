@@ -17,6 +17,10 @@ export interface StateFrame {
   rej: number;
   last: string;
   frac: number;
+  temp?: number;                       // S4 simulated sensors (D-62)
+  dist?: number;
+  zone?: [number, number, number, number] | null;
+  sok?: [boolean, boolean];
 }
 
 export interface Decision {
@@ -156,6 +160,9 @@ export class TelemetryStore {
     if (f.mode === "FAULT") return { state: "fault", rule: lastRule, permissive };
     if (f.mode === "HOLD") return { state: "held", rule: lastRule, permissive };
     if (f.frac < 1) return { state: "moving", rule: null, permissive };
+    // a tick-side stop (S4): the gate stopped a move by itself; no decision row carries it
+    const tickStop = /^REJ:(R-HEAT-01|R-PROX-01):/.exec(f.last ?? "");
+    if (tickStop) return { state: "refused", rule: tickStop[1], permissive };
     if (this.waitingOnPlanner()) return { state: "planning", rule: null, permissive };
     const newest = this.decisions.find((d) => d.source !== "operator");
     if (newest && newest.verdict === "REJ") return { state: "refused", rule: newest.rule, permissive };

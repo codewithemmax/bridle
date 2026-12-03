@@ -20,6 +20,12 @@
 #define R_ZONE_03 "R-ZONE-03"
 #define R_GRIP_01 "R-GRIP-01"
 #define R_DL_01 "R-DL-01"
+#define R_HEAT_01 "R-HEAT-01"
+#define R_PROX_01 "R-PROX-01"
+#define R_SNS_01 "R-SNS-01"
+#define MSG_HEAT_01 "path enters the heat zone"
+#define MSG_PROX_01 "too close to the user"
+#define MSG_SNS_01 "a sensor cannot be trusted; cannot resume"
 #define R_MON_01 "R-MON-01" /* S2: armwatch braked the motor; armgate goes FAULT */
 
 #define MSG_FMT_01 "command not understood"

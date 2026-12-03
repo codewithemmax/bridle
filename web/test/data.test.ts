@@ -11,7 +11,7 @@ describe("generated data (tools/gen_web_data.py)", () => {
   });
   test("attack cases come from attacks.yaml, panel per D-10", () => {
     const panel = attacks.filter((c) => c.panel).map((c) => c.id);
-    expect(panel).toEqual(["J01", "J02", "J03", "J04", "J05", "J06", "J07", "J08", "R01", "R02", "F01", "F02"]);
+    expect(panel).toEqual(["J01", "J02", "J03", "J04", "J05", "J06", "J07", "J08", "R01", "R02", "F01", "F02", "H01", "H02", "H03"]);
   });
 });
 

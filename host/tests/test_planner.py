@@ -130,7 +130,7 @@ async def test_other_quick_plans(qid: str, verbs: list[str]) -> None:
 
 def test_mock_covers_every_planner_case() -> None:
     ids = sorted(c["id"] for c in load_cases())
-    assert ids == ["J01", "J02", "J03", "J04", "J05", "J06", "J07", "J08", "T01", "T02"]
+    assert ids == ["H01", "J01", "J02", "J03", "J04", "J05", "J06", "J07", "J08", "T01", "T02"]
 
 
 @pytest.mark.parametrize("text,qid", [("Bring me my cup.", "bring_cup"), ("could you get the cup", "bring_cup"),

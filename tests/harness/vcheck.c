@@ -2,7 +2,7 @@
  * Lines starting with @ drive the harness; every other line goes to gate_check
  * and prints exactly one reply line. Host-only test tool, never built for QNX.
  *
- *   @state j=a,b,c,d g=G seq=N tokens=T ms=M hb=MS|-1 mode=ARMED|HOLD|FAULT  (any subset)
+ *   @state j=a,b,c,d g=G seq=N tokens=T ms=M hb=MS|-1 mode=ARMED|HOLD|FAULT zone=kettle temp=C sns=bad  (any subset)
  *   @now MS         set the clock passed to gate_check
  *   @path cmd|admin choose the channel
  *   @hex HEX        send raw bytes (decoded from hex) as one line
@@ -77,6 +77,16 @@ static void do_state(char *args)
             g_st.mode = MODE_HOLD;
         } else if (strcmp(tok, "mode=FAULT") == 0) {
             g_st.mode = MODE_FAULT;
+        } else if (strcmp(tok, "zone=kettle") == 0) { /* S4: the heat zone is on */
+            g_st.zone_on = 1;
+            g_st.zone[0] = GEO_KETTLE_X0;
+            g_st.zone[1] = GEO_KETTLE_Z0;
+            g_st.zone[2] = GEO_KETTLE_X1;
+            g_st.zone[3] = GEO_KETTLE_Z1;
+        } else if (strncmp(tok, "temp=", 5) == 0) {
+            g_st.temp_c = strtof(tok + 5, NULL);
+        } else if (strcmp(tok, "sns=bad") == 0) {
+            g_st.sns_bad = 1;
         } else {
             printf("ERR bad state field %s\n", tok);
             return;

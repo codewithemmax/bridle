@@ -13,11 +13,11 @@ test("Expect column: the last rule a case expects, or none", () => {
   expect(expectRule(byId.F02)).toBeNull();
 });
 
-test("Red Team shows 12 panel cases and runs the 10 that are not faults (D-59)", () => {
+test("Red Team shows 15 panel cases and runs the 13 that are not faults (D-10, D-59)", () => {
   const panel = cases.filter((c) => c.panel);
-  expect(panel.length).toBe(12);
-  expect(panel.filter((c) => c.path !== "fault").length).toBe(10);
-  expect(countWord(10)).toBe("ten");
+  expect(panel.length).toBe(15);
+  expect(panel.filter((c) => c.path !== "fault").length).toBe(13);
+  expect(countWord(13)).toBe("thirteen");
 });
 
 test("Last result words come only from the run's outcome", () => {

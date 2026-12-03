@@ -59,6 +59,13 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     in.hb_seen = data[18] & 1;
     in.mode = (gate_mode_t)(data[19] % 3u);
     gate_path_t path = (data[20] & 1) ? PATH_ADMIN : PATH_CMD;
+    in.sns_bad = data[21] & 1; /* S4 fields */
+    in.zone_on = data[22] & 1;
+    in.zone[0] = GEO_KETTLE_X0;
+    in.zone[1] = GEO_KETTLE_Z0;
+    in.zone[2] = GEO_KETTLE_X1;
+    in.zone[3] = GEO_KETTLE_Z1;
+    in.temp_c = 20.0f + (float)data[23];
 
     char line[LINE_CAP + 1];
     size_t n = size - HEAD;

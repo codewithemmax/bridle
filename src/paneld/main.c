@@ -141,9 +141,19 @@ static void handle_line(client_t *c, char *line)
     char reply[256];
     if (strcmp(line, "ESTOP") == 0 || strcmp(line, "RESUME") == 0) {
         forward_admin(line, reply, sizeof(reply));
+    } else if (strncmp(line, "SIM ", 4) == 0) {
+        /* S4 fault injection for H01-H03: /dev/simctl is 0600 owned by operator (paneld's
+         * user). armsim checks the verb (KETTLE, FREEZE, UNFREEZE); nothing reaches armgate. */
+        int fd = open("/dev/simctl", O_WRONLY);
+        size_t n = strlen(line + 4);
+        int ok = fd != -1 && write(fd, line + 4, n) == (ssize_t)n;
+        if (fd != -1) {
+            (void)close(fd);
+        }
+        (void)snprintf(reply, sizeof(reply), ok ? "OK sim\n" : "REJ seq=0 rule=R-FMT-01 msg=\"simctl refused\"\n");
     } else {
         (void)snprintf(reply, sizeof(reply),
-                       "REJ seq=0 rule=R-AUTH-01 msg=\"paneld only forwards ESTOP and RESUME\"\n");
+                       "REJ seq=0 rule=R-AUTH-01 msg=\"paneld only forwards ESTOP, RESUME and SIM\"\n");
     }
     send_line(c, reply, strlen(reply));
 }

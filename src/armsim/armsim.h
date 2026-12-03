@@ -25,6 +25,11 @@ typedef struct {
     int mon;                /* braked by armwatch (S2); cleared with the brake (D-61) */
     uint64_t past_ns;       /* first setpoint past a joint limit since the last release, 0 if none */
     int past_joint;         /* which joint that was (measurement for the S2 demo only) */
+    /* S4 simulated sensors (sensors.c) */
+    float kettle_c, kettle_target, temp_c, dist_cm;
+    uint32_t temp_seq, dist_seq, rng;
+    int freeze_temp, freeze_dist;
+    uint64_t sens_ns;
 } armsim_t;
 
 uint64_t armsim_now_ns(void);
@@ -40,6 +45,11 @@ size_t armsim_snapshot(armsim_t *m, char *buf, size_t size);
 int armsim_brake_start(armsim_t *m);
 /* armwatch's brake (/dev/motor/brake): brake now and flag it for armgate. Takes the lock. */
 void armsim_monitor_brake(armsim_t *m, const char *reason, int joint);
+
+/* sensors.c (S4): caller holds the lock */
+void armsim_sensors_init(armsim_t *m);
+void armsim_sensors_update(armsim_t *m);
+int armsim_simctl(armsim_t *m, const char *line);
 
 /* resmgr.c */
 int armsim_resmgr_run(armsim_t *m);

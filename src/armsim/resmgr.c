@@ -26,7 +26,7 @@ typedef struct sim_ocb {
     char buf[SIM_STATE_MAX];
 } sim_ocb_t;
 
-typedef enum { DEV_MOTOR, DEV_STATE, DEV_BRAKE, DEV_COUNT } dev_id_t;
+typedef enum { DEV_MOTOR, DEV_STATE, DEV_BRAKE, DEV_SIMCTL, DEV_COUNT } dev_id_t;
 
 static armsim_t *s_sim;
 static sim_ocb_t s_pool[OCB_POOL];
@@ -128,7 +128,8 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, sim_ocb_t *ocb)
     if (status != EOK) {
         return status;
     }
-    if (ocb->hdr.attr != &s_attr[DEV_BRAKE] || (msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) {
+    int simctl = ocb->hdr.attr == &s_attr[DEV_SIMCTL];
+    if ((!simctl && ocb->hdr.attr != &s_attr[DEV_BRAKE]) || (msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) {
         return EBADF;
     }
     size_t n = (size_t)_IO_WRITE_GET_NBYTES(msg);
@@ -138,6 +139,21 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, sim_ocb_t *ocb)
         return EIO;
     }
     line[take] = '\0';
+    if (simctl) { /* S4 fault injection (operator only, 0600): KETTLE, FREEZE, UNFREEZE */
+        if (pthread_mutex_lock(&s_sim->lock) != 0) {
+            return EIO;
+        }
+        int rc = armsim_simctl(s_sim, line);
+        (void)pthread_mutex_unlock(&s_sim->lock);
+        if (rc != 0) {
+            return EINVAL;
+        }
+        line[strcspn(line, "\r\n")] = '\0';
+        printf("armsim: simctl %s\n", line);
+        (void)fflush(stdout);
+        _IO_SET_WRITE_NBYTES(ctp, (ssize_t)n);
+        return EOK;
+    }
     char reason[16];
     int joint = -1;
     if (sscanf(line, "BRAKE reason=%15s joint=%d", reason, &joint) < 1 || strcmp(reason, "R-MON-01") != 0) {
@@ -182,7 +198,8 @@ int armsim_resmgr_run(armsim_t *m)
      * (D-32, D-34). Anyone may read /dev/motor/state. */
     if (attach_one(dpp, "/dev/motor", DEV_MOTOR, 0600, BRIDLE_UID_GATE, &cf, &iof) == -1 ||
         attach_one(dpp, "/dev/motor/state", DEV_STATE, 0444, BRIDLE_UID_MOTOR, &cf, &iof) == -1 ||
-        attach_one(dpp, "/dev/motor/brake", DEV_BRAKE, 0600, BRIDLE_UID_MONITOR, &cf, &iof) == -1) {
+        attach_one(dpp, "/dev/motor/brake", DEV_BRAKE, 0600, BRIDLE_UID_MONITOR, &cf, &iof) == -1 ||
+        attach_one(dpp, "/dev/simctl", DEV_SIMCTL, 0600, BRIDLE_UID_OPERATOR, &cf, &iof) == -1) {
         return -1;
     }
     resmgr_context_t *ctp = resmgr_context_alloc(dpp);

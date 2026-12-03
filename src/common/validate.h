@@ -30,6 +30,11 @@ typedef struct {
     uint64_t last_hb_ms;  /* time of the last accepted HB */
     int hb_seen;          /* 0 until the first accepted HB */
     gate_mode_t mode;
+    /* S4 (D-62). Zero means "trusted, no zone", so older states keep their meaning. */
+    int sns_bad;          /* 1 while a sensor reading cannot be trusted (R-SNS-01) */
+    int zone_on;          /* 1 while the temperature reading is over LIM_TEMP_MAX_C */
+    float zone[4];        /* heat-zone box x0, z0, x1, z1 (metres, side plane) */
+    float temp_c;         /* last temperature reading, for the refusal's detail */
 } gate_state_t;
 
 typedef struct {

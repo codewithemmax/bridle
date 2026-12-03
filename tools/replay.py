@@ -44,7 +44,9 @@ PATHS = {"cmd": 0, "admin": 1}           # gate_path_t
 class State(ctypes.Structure):           # gate_state_t, field for field
     _fields_ = [("j", ctypes.c_float * NJ), ("grip", ctypes.c_float), ("last_seq", ctypes.c_uint32),
                 ("tokens", ctypes.c_float), ("last_ms", ctypes.c_uint64), ("last_hb_ms", ctypes.c_uint64),
-                ("hb_seen", ctypes.c_int), ("mode", ctypes.c_int)]
+                ("hb_seen", ctypes.c_int), ("mode", ctypes.c_int),
+                ("sns_bad", ctypes.c_int), ("zone_on", ctypes.c_int), ("zone", ctypes.c_float * 4),
+                ("temp_c", ctypes.c_float)]                     # S4 fields (D-62)
 
 
 class Verdict(ctypes.Structure):         # verdict_t
@@ -97,7 +99,7 @@ def parse(record: str) -> dict | str:
     if not m:
         return "old format" if " in=" not in head else "unreadable"
     vals = m.group(5).split(",")
-    if len(vals) != NJ + 7:
+    if len(vals) not in (NJ + 7, NJ + 14):    # D-60 record, or D-60 plus the S4 fields
         return "unreadable"
     raw = unescape(line)
     if len(raw) != int(m.group(6)):
@@ -108,6 +110,11 @@ def parse(record: str) -> dict | str:
     st.grip, st.last_seq, st.tokens = float(vals[NJ]), int(vals[NJ + 1]), float(vals[NJ + 2])
     st.last_ms, st.last_hb_ms = int(vals[NJ + 3]), int(vals[NJ + 4])
     st.hb_seen, st.mode = int(vals[NJ + 5]), int(vals[NJ + 6])
+    if len(vals) == NJ + 14:                 # older records leave these zero: trusted, no zone
+        st.sns_bad, st.zone_on = int(vals[NJ + 7]), int(vals[NJ + 8])
+        for k in range(4):
+            st.zone[k] = float(vals[NJ + 9 + k])
+        st.temp_c = float(vals[NJ + 13])
     return {"ms": int(m.group(1)), "path": PATHS[m.group(2)], "ok": m.group(3) == "OK",
             "rule": "" if m.group(4) == "-" else m.group(4), "state": st, "line": raw, "reply": reply}
 

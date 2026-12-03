@@ -97,13 +97,14 @@ void armgate_log_decision(uint64_t now_ms, gate_path_t path, const gate_state_t 
         }
     }
     int n = snprintf(buf, sizeof(buf),
-                     "%llu %s %s %s in=%.9g,%.9g,%.9g,%.9g,%.9g,%lu,%.9g,%llu,%llu,%d,%d len=%zu | %s | %s\n",
+                     "%llu %s %s %s in=%.9g,%.9g,%.9g,%.9g,%.9g,%lu,%.9g,%llu,%llu,%d,%d,%d,%d,%.9g,%.9g,%.9g,%.9g,%.9g len=%zu | %s | %s\n",
                      (unsigned long long)now_ms, path == PATH_ADMIN ? "admin" : "cmd", ok ? "OK" : "REJ",
                      (rule != NULL && rule[0] != '\0') ? rule : "-",
                      (double)in->j[0], (double)in->j[1], (double)in->j[2], (double)in->j[3],
                      (double)in->grip, (unsigned long)in->last_seq, (double)in->tokens,
                      (unsigned long long)in->last_ms, (unsigned long long)in->last_hb_ms, in->hb_seen,
-                     (int)in->mode, line_len, esc, reply);
+                     (int)in->mode, in->sns_bad, in->zone_on, (double)in->zone[0], (double)in->zone[1],
+                     (double)in->zone[2], (double)in->zone[3], (double)in->temp_c, line_len, esc, reply);
     if (n <= 0) {
         s_fail++;
         return;

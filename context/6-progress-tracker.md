@@ -14,7 +14,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 | Field | Value |
 |---|---|
 | Today | Tue 1 Dec 2026 |
-| Phase | U-11 fuzz and replay done on feat/u11-fuzz-replay (T-6.1): 9,595,547 fuzz inputs with 0 crashes; 2,932 of 2,932 logged decisions replayed identically. Waiting for owner OK to merge. T-4.8 still waits for the owner's microphone check. Next: U-12 armwatch (S2). |
+| Phase | U-11 merged to main (owner OK, 2026-12-03): 9,595,547 fuzz inputs with 0 crashes; 2,932 of 2,932 logged decisions replayed identically. T-4.8 still waits for the owner's microphone check. Next: U-12 armwatch (S2). |
 | Next milestone | M1, Thu 3 Dec 23:59: `echo MOVE ... > /dev/arm/cmd` in the QNX shell moves the browser arm |
 | Days left | 14 working days to internal submit |
 | Open blockers | None |

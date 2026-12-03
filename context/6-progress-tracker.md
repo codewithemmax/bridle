@@ -14,7 +14,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 | Field | Value |
 |---|---|
 | Today | Tue 1 Dec 2026 |
-| Phase | U-12 armwatch on feat/u12-armwatch: built and shown live (5 of 6 demo runs braked within 20 ms); console screenshot of Fault R-MON-01 still owed. Waiting for owner OK to merge. T-4.8 still waits for the owner's microphone check. Next: U-13 supervisor (S3). |
+| Phase | U-12 armwatch merged to main (owner OK, 2026-12-03): 5 of 6 demo runs braked within 20 ms; console screenshot of Fault R-MON-01 still owed. T-4.8 still waits for the owner's microphone check. Next: U-13 supervisor (S3). |
 | Next milestone | M1, Thu 3 Dec 23:59: `echo MOVE ... > /dev/arm/cmd` in the QNX shell moves the browser arm |
 | Days left | 14 working days to internal submit |
 | Open blockers | None |

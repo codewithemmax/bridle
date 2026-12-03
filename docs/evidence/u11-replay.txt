@@ -1,0 +1,16 @@
+U-11 replay, 2026-12-03T05:10:14+01:00. gate.log recorded on the live VM (QNX 8.0 in QEMU) by armgate with the D-60 inputs, then: host/.venv/bin/python tools/replay.py traces/gate.log
+replay: gate.log: replayed 2932 decisions through validate.c: 2932 identical (2870 OK, 62 REJ), 0 different; not replayable: 0 old format, 0 cut, 0 unreadable
+Refusals by rule in the log:
+      2  REJ R-AUTH-01
+      1  REJ R-FMT-01
+      2  REJ R-FMT-02
+      1  REJ R-GRIP-01
+      1  REJ R-JL-02
+     45  REJ R-RATE-01
+      1  REJ R-SEQ-01
+      1  REJ R-VEL-01
+      1  REJ R-WDG-01
+      4  REJ R-WDG-02
+      1  REJ R-ZONE-01
+      2  REJ R-ZONE-03
+validate.c and fk.c built with gcc on Linux (x86_64, glibc libm); the gate ran them built with qcc on QNX.

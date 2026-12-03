@@ -72,7 +72,7 @@ QNX side (every shell): `source ~/qnx800/qnxsdp-env.sh`
 | Deploy | `scripts/deploy.sh armgate armsim` → for each: `ssh -p 2222 root@localhost slay -f <prog>`; `scp -P 2222 build/qnx/<prog> root@localhost:/data/bridle/`; start it as its user |
 | Host C tests | `gcc -std=c11 -Wall -Wextra -Werror -O2 -iquote src/common src/common/validate.c src/common/fk.c tests/harness/vcheck.c -lm -o build/host/vcheck` |
 | All tests | `scripts/test.sh` → host C build, `host/.venv/bin/pytest -q tests host/tests`, `cd web && bun test` |
-| Fuzz (S1) | `clang -g -O1 -fsanitize=fuzzer,address -iquote src/common fuzz/fuzz_validate.c src/common/validate.c src/common/fk.c -lm -o build/host/fuzz && build/host/fuzz -max_total_time=600` |
+| Fuzz (S1) | `scripts/fuzz.sh 600` (clang libFuzzer with ASan and UBSan, contract checks in fuzz/fuzz_validate.c, seeds from attacks.yaml in fuzz/seeds) |
 | Host app | `cd host && .venv/bin/uvicorn bridle_host.app:app --port 8000` |
 | Web | `cd web && bun install && bun run dev` (Vite proxies /ws and /api to :8000); `bun run build` for production |
 | Trace runs | `scripts/trace.sh` then `python3 tools/trace_parse.py traces/raw/*.txt` |

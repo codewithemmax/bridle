@@ -55,3 +55,6 @@ output/
 # Web (generated from limits.h and attacks.yaml; never hand-edit)
 web/src/generated/
 web/public/data/
+
+# Fuzz working corpus and crash files (seeds in fuzz/seeds are committed)
+fuzz/corpus/

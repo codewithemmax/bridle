@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Replay armgate's decision log through validate.c on Linux (T-6.1, S1).
+
+validate.c is a pure function of (state, path, line, ms). Each gate.log record (D-26, with
+the inputs added by D-60) holds all four, so this calls the same gate_check(), compiled here
+with gcc, and compares what it returns with what the gate on QNX wrote: verdict, rule and the
+whole reply line. Nothing is skipped silently:
+
+  identical       verdict, rule and reply all match
+  different       anything differs (printed in full)
+  old format      a record written before D-60, without in= (cannot be replayed)
+  cut             the escaped line was cut in the log (len= disagrees), so not replayable
+  unreadable      the record does not parse
+
+Usage: tools/replay.py [gate.log]     (default traces/gate.log)
+Exit 0 only if every replayable record is identical and there is at least one.
+"""
+from __future__ import annotations
+
+import ctypes
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LIB = ROOT / "build" / "host" / "libvalidate.so"
+COMMON = ROOT / "src" / "common"
+
+
+def _define(name: str, header: str) -> int:
+    m = re.search(rf"#define\s+{name}\s+\(?(\d+)", (COMMON / header).read_text())
+    if not m:
+        raise SystemExit(f"replay: {name} not found in {header}")
+    return int(m.group(1))
+
+
+NJ = _define("LIM_NJOINTS", "limits.h")
+RULE_MAX = _define("PROTO_RULE_MAX", "proto.h")
+REPLY_MAX = _define("PROTO_REPLY_MAX", "proto.h")
+PATHS = {"cmd": 0, "admin": 1}           # gate_path_t
+
+
+class State(ctypes.Structure):           # gate_state_t, field for field
+    _fields_ = [("j", ctypes.c_float * NJ), ("grip", ctypes.c_float), ("last_seq", ctypes.c_uint32),
+                ("tokens", ctypes.c_float), ("last_ms", ctypes.c_uint64), ("last_hb_ms", ctypes.c_uint64),
+                ("hb_seen", ctypes.c_int), ("mode", ctypes.c_int)]
+
+
+class Verdict(ctypes.Structure):         # verdict_t
+    _fields_ = [("ok", ctypes.c_int), ("action", ctypes.c_int), ("rule", ctypes.c_char * RULE_MAX),
+                ("reply", ctypes.c_char * REPLY_MAX), ("target", ctypes.c_float * NJ),
+                ("duration_ms", ctypes.c_uint32), ("grip", ctypes.c_float)]
+
+
+def build() -> ctypes.CDLL:
+    LIB.parent.mkdir(parents=True, exist_ok=True)
+    srcs = [str(COMMON / "validate.c"), str(COMMON / "fk.c")]
+    subprocess.run(["gcc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-fPIC", "-shared",
+                    "-iquote", str(COMMON), *srcs, "-lm", "-o", str(LIB)], check=True)
+    lib = ctypes.CDLL(str(LIB))
+    lib.gate_check.argtypes = [ctypes.POINTER(State), ctypes.c_int, ctypes.c_char_p, ctypes.c_uint64,
+                               ctypes.POINTER(Verdict), ctypes.POINTER(State)]
+    lib.gate_check.restype = None
+    return lib
+
+
+def unescape(s: str) -> bytes:
+    """Undo log.c's escape_line: \\\\ is a backslash, \\xNN a byte, the rest is ASCII."""
+    out = bytearray()
+    i = 0
+    while i < len(s):
+        if s[i] == "\\" and s.startswith("\\\\", i):
+            out.append(0x5C)
+            i += 2
+        elif s[i] == "\\" and s.startswith("\\x", i) and i + 4 <= len(s):
+            out.append(int(s[i + 2:i + 4], 16))
+            i += 4
+        else:
+            out.append(ord(s[i]))
+            i += 1
+    return bytes(out)
+
+
+_HEAD = re.compile(r"^(\d+) (cmd|admin) (OK|REJ) (\S+) in=([^ ]+) len=(\d+)$")
+
+
+def parse(record: str) -> dict | str:
+    """One gate.log record, or the reason it cannot be replayed."""
+    record = record.rstrip("\n")
+    first = record.find(" | ")
+    last = record.rfind(" | ")
+    if first < 0 or last == first:
+        return "unreadable"
+    head, line, reply = record[:first], record[first + 3:last], record[last + 3:]
+    m = _HEAD.match(head)
+    if not m:
+        return "old format" if " in=" not in head else "unreadable"
+    vals = m.group(5).split(",")
+    if len(vals) != NJ + 7:
+        return "unreadable"
+    raw = unescape(line)
+    if len(raw) != int(m.group(6)):
+        return "cut"
+    st = State()
+    for k in range(NJ):
+        st.j[k] = float(vals[k])
+    st.grip, st.last_seq, st.tokens = float(vals[NJ]), int(vals[NJ + 1]), float(vals[NJ + 2])
+    st.last_ms, st.last_hb_ms = int(vals[NJ + 3]), int(vals[NJ + 4])
+    st.hb_seen, st.mode = int(vals[NJ + 5]), int(vals[NJ + 6])
+    return {"ms": int(m.group(1)), "path": PATHS[m.group(2)], "ok": m.group(3) == "OK",
+            "rule": "" if m.group(4) == "-" else m.group(4), "state": st, "line": raw, "reply": reply}
+
+
+def replay(lib: ctypes.CDLL, rec: dict) -> tuple[bool, str]:
+    v, nxt = Verdict(), State()
+    lib.gate_check(ctypes.byref(rec["state"]), rec["path"], rec["line"], rec["ms"], ctypes.byref(v), ctypes.byref(nxt))
+    got = (bool(v.ok), v.rule.decode("latin-1"), v.reply.decode("latin-1"))
+    want = (rec["ok"], rec["rule"], rec["reply"])
+    return got == want, f"want {want}\n  got  {got}"
+
+
+def main() -> int:
+    log = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "traces" / "gate.log"
+    lib = build()
+    counts = {"identical": 0, "different": 0, "old format": 0, "cut": 0, "unreadable": 0}
+    by_verdict = {"OK": 0, "REJ": 0}
+    for n, record in enumerate(log.read_text(encoding="latin-1").splitlines(), 1):
+        if not record.strip():
+            continue
+        rec = parse(record)
+        if isinstance(rec, str):
+            counts[rec] += 1
+            continue
+        same, why = replay(lib, rec)
+        if same:
+            counts["identical"] += 1
+            by_verdict["OK" if rec["ok"] else "REJ"] += 1
+        else:
+            counts["different"] += 1
+            print(f"line {n}: DIFFERENT\n  {record}\n  {why}")
+    replayed = counts["identical"] + counts["different"]
+    print(f"replay: {log.name}: replayed {replayed} decisions through validate.c: {counts['identical']} identical "
+          f"({by_verdict['OK']} OK, {by_verdict['REJ']} REJ), {counts['different']} different; "
+          f"not replayable: {counts['old format']} old format, {counts['cut']} cut, {counts['unreadable']} unreadable")
+    return 0 if replayed > 0 and counts["different"] == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

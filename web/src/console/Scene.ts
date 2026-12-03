@@ -2,6 +2,7 @@
    in three.js drawn only from state frames, and the text block. The browser never decides:
    every pose comes from the gate's state frame and every sentence from a gate decision. */
 import { hazardSvg } from "./hazard";
+import { ArmView3D } from "./ArmView3D";
 import * as THREE from "three";
 import roomSvg from "../assets/room.svg?raw";
 import { copyFor, RULES } from "../copy/gateSentences";
@@ -118,6 +119,9 @@ export class Scene {
   private chip: HTMLElement;
   private sentence: HTMLElement;
   private detail: HTMLElement;
+  private viewSwitch!: HTMLElement;
+  private arm3d: ArmView3D | null = null;
+  private show3d = false;
   private pic: HTMLElement;
   private action: HTMLButtonElement;
   private reason: HTMLElement;
@@ -203,7 +207,19 @@ export class Scene {
 
     stage.append(room, this.arm.canvas, this.overlay);
     this.pic.append(stage);
-    this.el.append(text, this.pic);
+    // view switch (D-63): the illustrated side view (default, as on the boards) or 3D
+    this.viewSwitch = document.createElement("div");
+    this.viewSwitch.className = "segmented view-switch";
+    this.viewSwitch.setAttribute("role", "group");
+    this.viewSwitch.setAttribute("aria-label", "Scene view");
+    this.viewSwitch.innerHTML = `<button type="button" data-view="2d" aria-pressed="true">Illustrated</button>` +
+      `<button type="button" data-view="3d" aria-pressed="false">3D view</button>`;
+    this.viewSwitch.addEventListener("click", (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-view]");
+      if (b) this.setView(b.dataset.view === "3d");
+    });
+    this.el.append(text, this.pic, this.viewSwitch);
+    if (new URLSearchParams(location.search).get("view") === "3d") queueMicrotask(() => this.setView(true));
     // Zoom (context/3 s8): the drawing scales to its column; text never shrinks. Below full
     // size the text block moves above the drawing instead of over it.
     new ResizeObserver(() => {
@@ -213,7 +229,20 @@ export class Scene {
     }).observe(this.el);
   }
 
-  recolour(): void { this.arm.recolour(); }
+  recolour(): void { this.arm.recolour(); this.arm3d?.recolour(); }
+
+  private setView(three: boolean): void {
+    if (three && !this.arm3d) {
+      this.arm3d = new ArmView3D();                 // created on first use only (memory, GPU)
+      this.pic.append(this.arm3d.canvas);
+    }
+    this.show3d = three;
+    this.el.classList.toggle("view-3d", three);
+    for (const b of this.viewSwitch.querySelectorAll<HTMLButtonElement>("button[data-view]")) {
+      b.setAttribute("aria-pressed", String((b.dataset.view === "3d") === three));
+    }
+    this.render();
+  }
 
   render(): void {
     const s = this.store;
@@ -223,6 +252,9 @@ export class Scene {
     const dead = d.state === "not_live" || d.state === "connecting";
 
     // the arm and the cup, only from the state frame
+    if (f && this.show3d && this.arm3d) {
+      this.arm3d.update(f.j, f.g, dead, f.zone ?? null);
+    }
     if (f) {
       this.arm.draw(f.j, dead);
       const held = f.g > 0.5;

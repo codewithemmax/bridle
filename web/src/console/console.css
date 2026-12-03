@@ -174,3 +174,12 @@
 /* board alignment: labels never wrap; the planner switch keeps its track in high contrast */
 .d-label { white-space: nowrap; }
 [data-theme="hc"] .segmented { background: var(--floor); }
+
+/* ---- 3D view (D-63) ---- */
+.view-switch { position: absolute; top: 16px; right: 16px; z-index: 2; background: var(--surface); }
+.view-switch button[aria-pressed="true"] { font-weight: 700; background: var(--wall); border-color: var(--rule-strong); }
+.scene-3d { display: none; position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
+.scene.view-3d .scene-stage { display: none; }
+.scene.view-3d .scene-3d { display: block; }
+.scene.view-3d .scene-text { pointer-events: none; }
+.scene.view-3d .scene-text .scene-action { pointer-events: auto; }

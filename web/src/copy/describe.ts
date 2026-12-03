@@ -69,7 +69,8 @@ export function describe(d: Decision): Described {
   }
   const verb = d.sent.trim().split(/\s+/)[0];
   const label = d.source === "operator" ? (verb === "ESTOP" ? "Stop" : "Resume")
-    : d.seq !== null && d.seq !== undefined ? (verb === "MOVE" ? `Move ${d.seq}` : `${cap(verb.toLowerCase())} ${d.seq}`)
+    : d.seq !== null && d.seq !== undefined && /(?:^|\s)seq=/.test(d.sent)   // only a line that carries a seq
+      ? (verb === "MOVE" ? `Move ${d.seq}` : `${cap(verb.toLowerCase())} ${d.seq}`)
     : cap(verb.toLowerCase());
   if (d.verdict === "REJ") {
     const r = d.rule ? RULES[d.rule] : undefined;

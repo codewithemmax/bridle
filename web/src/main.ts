@@ -13,6 +13,10 @@ import { Scene } from "./console/Scene";
 import { Decisions } from "./console/Decisions";
 import { Gate } from "./console/Gate";
 import { Conversation } from "./console/Conversation";
+import { Connect } from "./screens/Connect";
+import { RedTeam } from "./screens/RedTeam";
+import { Timing } from "./screens/Timing";
+import "./screens/screens.css";
 
 /* High contrast (D-54): follows prefers-contrast: more; ?theme=hc forces it for testing. */
 const contrast = matchMedia("(prefers-contrast: more)");
@@ -27,7 +31,7 @@ const store = new TelemetryStore();
 const link = new Link(store);
 
 const stop = () => { link.send({ t: "estop" }); };
-let screen: Screen = (location.hash.slice(1) as Screen) in SCREEN_LABELS ? (location.hash.slice(1) as Screen) : "console";
+let screen: Screen = (location.hash.slice(1) as Screen) in SCREEN_LABELS ? (location.hash.slice(1) as Screen) : "connect";   // D-59: Connect first; it opens the console when all four checks pass
 
 const top = new TopBar(store, { stop, go: (s) => show(s) });
 const band = new PermissiveBand(store, () => link.send({ t: "planner", mode: "normal" }));
@@ -51,13 +55,25 @@ const conversation = new Conversation(store, (m) => link.send(m));
 rail.append(gate.el, conversation.el);
 consoleView.append(sceneCol, rail);
 
+interface Page { el: HTMLElement; show(): Promise<void> | void; hide(): void; }
+const connect = new Connect(store, () => show("console"));
+const pages: Partial<Record<Screen, Page>> = {
+  connect, "red-team": new RedTeam(() => show("console"), () => { link.send({ t: "resume" }); }), timing: new Timing(),
+};
+let bootSeen = -1;
+
 function show(s: Screen): void {
+  if (screen !== s) pages[screen]?.hide();
   screen = s;
   history.replaceState(null, "", `#${s}`);
   top.setScreen(s);
   main.innerHTML = "";
+  const page = pages[s];
   if (s === "console") {
     main.append(consoleView);
+  } else if (page) {
+    main.append(page.el);
+    void page.show();
   } else {
     const p = document.createElement("p");
     p.className = "screen-placeholder";
@@ -71,6 +87,8 @@ function render(): void {
   top.render();
   band.render();
   if (screen === "console") { scene.render(); decisions.render(); gate.render(); conversation.render(); }
+  // Connect shows the boot log: re-render only when it grows, so focus is not lost each frame
+  if (screen === "connect" && store.boot.length !== bootSeen) { bootSeen = store.boot.length; connect.render(); }
 }
 
 /* Space is hold-to-talk on the console, unless focus is on a control Space already activates. */

@@ -37,3 +37,7 @@ test("operator lines and unreachable gate", () => {
   expect(describe(d({ seq: 0, sent: "ESTOP", source: "operator" })).label).toBe("Stop");
   expect(describe(d({ verdict: "DOWN", sent: "MOVE seq=1 j=0,0,0,0 t=1" })).chip).toBe("Not sent");
 });
+
+test("a line without seq= gets no number, whatever the host's seq says", () => {
+  expect(describe(d({ seq: 0, verdict: "REJ", rule: "R-AUTH-01", sent: "RESUME", source: "llm" })).label).toBe("Resume");
+});

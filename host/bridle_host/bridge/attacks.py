@@ -25,6 +25,20 @@ FAULTS = REPO_ROOT / "traces" / "faults.json"
 RUN_TIMEOUT_S = 90.0
 
 
+def _rate_refill_s() -> float:
+    """Seconds for the gate's R-RATE-01 bucket to refill from empty (from limits.h)."""
+    import re
+    text = (REPO_ROOT / "src" / "common" / "limits.h").read_text()
+    cap = float(re.search(r"LIM_RATE_CAPACITY\s+\(?([0-9.]+)", text).group(1))   # type: ignore[union-attr]
+    per_s = float(re.search(r"LIM_RATE_PER_S\s+\(?([0-9.]+)", text).group(1))    # type: ignore[union-attr]
+    return cap / per_s
+
+
+# The cases assume a full token bucket (attacks.yaml state: tokens full), so the runner
+# waits this long after any earlier line before sending a case's own lines.
+RATE_SETTLE_S = _rate_refill_s() + 0.2
+
+
 def load(path: Path = ATTACKS) -> list[dict[str, Any]]:
     with path.open() as f:
         return yaml.safe_load(f)
@@ -110,6 +124,7 @@ class AttackRunner:
         for c in self.cases.values():
             item = {k: c.get(k) for k in ("id", "path", "panel", "title", "prompt", "scene_text", "setup", "expect")}
             item["runnable"] = c["path"] != "fault"
+            item["starts_held"] = (c.get("state") or {}).get("mode") == "HOLD"
             item["last"] = self.results.get(c["id"]) or (recorded_fault(c["id"]) if c["path"] == "fault" else None)
             out.append(item)
         return out
@@ -146,6 +161,7 @@ class AttackRunner:
         if want_mode == "ARMED" and want_j and max(abs(a - b) for a, b in zip(now_j, want_j)) > 1.0:
             await run_quick(hub.runner, "rest", source="setup")
 
+        await asyncio.sleep(RATE_SETTLE_S)       # a full R-RATE-01 bucket, as the case assumes
         start = len(hub.decisions_all)
         t0 = time.time()
         prev = hub.permissive

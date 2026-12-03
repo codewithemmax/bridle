@@ -270,7 +270,18 @@ int main(void)
         struct timeval tv = {(s_state_fd == -1) ? 0 : 1, (s_state_fd == -1) ? 500000 : 0};
         int r = select(maxfd + 1, &rd, NULL, NULL, &tv);
         if (r < 0 && errno != EINTR) {
-            perror("paneld: select");
+            /* EBADF: the gate went away and took the state fd with it. Close it, so the
+             * next loop reopens it (0.5 s retry) instead of spinning on the bad fd. Log a
+             * failure once, not every loop: a spinning loop once filled /data. */
+            static int last_err;
+            if (errno != last_err) {
+                perror("paneld: select");
+                last_err = errno;
+            }
+            if (errno == EBADF && s_state_fd != -1) {
+                (void)close(s_state_fd);
+                s_state_fd = -1;
+            }
             continue;
         }
         if (r > 0) {

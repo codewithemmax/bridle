@@ -23,9 +23,14 @@
 #define LOG_DIR "/data/var/log/bridle"
 #define LOG_PATH LOG_DIR "/gate.log"
 #define LOG_LINE_MAX 1536
+/* Rotate at 4 MB, keeping one old file: with D-60 inputs and 10 heartbeats a second the log
+ * grows about 7 MB an hour, and /data is a 63 MB partition. */
+#define LOG_ROTATE_BYTES (4u * 1024u * 1024u)
+#define LOG_OLD_PATH LOG_DIR "/gate.log.1"
 
 static int s_fd = -1;
 static uint32_t s_fail;
+static off_t s_bytes;
 
 static void make_dir(const char *path, mode_t mode)
 {
@@ -44,7 +49,23 @@ int armgate_log_open(void)
                 strerror(errno));
         return -1;
     }
+    s_bytes = lseek(s_fd, 0, SEEK_END);
+    if (s_bytes < 0) {
+        s_bytes = 0;
+    }
     return 0;
+}
+
+/* Keep the newest 4 MB in gate.log and the 4 MB before it in gate.log.1. */
+static void rotate_if_full(void)
+{
+    if (s_bytes < (off_t)LOG_ROTATE_BYTES) {
+        return;
+    }
+    (void)close(s_fd);
+    (void)rename(LOG_PATH, LOG_OLD_PATH);
+    s_fd = open(LOG_PATH, O_WRONLY | O_CREAT | O_APPEND | O_TRUNC, 0640);
+    s_bytes = 0;
 }
 
 uint32_t armgate_log_failures(void)
@@ -113,7 +134,15 @@ void armgate_log_decision(uint64_t now_ms, gate_path_t path, const gate_state_t 
     if (len == sizeof(buf) - 1u) {
         buf[len - 1u] = '\n'; /* truncated line still ends the record */
     }
+    rotate_if_full();
+    if (s_fd == -1) {
+        s_fail++;
+        return;
+    }
     ssize_t w = write(s_fd, buf, len);
+    if (w > 0) {
+        s_bytes += w;
+    }
     if (w != (ssize_t)len) {
         if (s_fail == 0u) {
             fprintf(stderr, "armgate: write %s failed (%s); counting failures\n", LOG_PATH,

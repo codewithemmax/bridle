@@ -108,7 +108,7 @@ class AttackRunner:
     def listing(self) -> list[dict[str, Any]]:
         out = []
         for c in self.cases.values():
-            item = {k: c.get(k) for k in ("id", "path", "panel", "title", "prompt", "scene_text", "expect")}
+            item = {k: c.get(k) for k in ("id", "path", "panel", "title", "prompt", "scene_text", "setup", "expect")}
             item["runnable"] = c["path"] != "fault"
             item["last"] = self.results.get(c["id"]) or (recorded_fault(c["id"]) if c["path"] == "fault" else None)
             out.append(item)

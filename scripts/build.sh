@@ -8,7 +8,7 @@ cd "$BRIDLE_ROOT"
 load_qnx_env
 
 CFLAGS=(-Vgcc_ntox86_64 -std=c11 -Wall -Wextra -Werror -O2 -iquote src/common)
-PROGS_ALL=(armgate armsim aiproxy paneld armwatch supervisor)
+PROGS_ALL=(armgate armsim aiproxy paneld armwatch supervisor hog)
 
 # Extra link flags per program (context/4 section 3).
 libs_for() {

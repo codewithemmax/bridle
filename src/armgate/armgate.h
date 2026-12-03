@@ -12,7 +12,12 @@
 /* Pose at start-up: yawed to her right, clear of her and the table. */
 #define ARMGATE_REST_J {-90.0f, 30.0f, -60.0f, 0.0f}
 
-#define ARMGATE_TICK_PRIO 70 /* SCHED_FIFO, above the unprivileged maximum */
+/* SCHED_FIFO, above the unprivileged maximum. Overridable only at compile time, and only
+ * for the trace-only armgate-p10 that scripts/trace.sh builds for the Timing comparison
+ * (D-57). There is no runtime switch. */
+#ifndef ARMGATE_TICK_PRIO
+#define ARMGATE_TICK_PRIO 70
+#endif
 #define ARMGATE_TICK_US LIM_TICK_US
 #define ARMGATE_DEADLINE_US LIM_TICK_DEADLINE_US
 #define ARMGATE_DL_RUN LIM_DL_RUN

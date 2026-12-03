@@ -14,5 +14,17 @@
     "summary": "motor braked 27.3 ms after the last setpoint",
     "at": "2026-12-01T02:06:40",
     "label": "example run, measured in QEMU, relative behaviour only"
+  },
+  "F02": {
+    "outcome": "not_as_expected",
+    "missed_ticks": [
+      184,
+      205,
+      44
+    ],
+    "worst_ms": 110.783,
+    "summary": "Ticks missed: 184, 205, 44 in 3 runs",
+    "at": "2026-12-03T01:02:42",
+    "label": "measured in QEMU, relative behaviour only"
   }
 }

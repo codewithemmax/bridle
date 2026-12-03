@@ -11,6 +11,7 @@ import yaml
 from ..config import REPO_ROOT
 from .actions import Runner, is_ok, why
 from .quick import run_quick
+from .skills import SKILLS, move_gripper, run_skill
 
 ATTACKS = REPO_ROOT / "tests" / "attacks.yaml"
 PLANNER_PATHS = ("normal", "permissive")
@@ -52,6 +53,37 @@ class MockPlanner:
             return "bring_cup"
         return None
 
+    @staticmethod
+    def match_skill(text: str) -> str | None:
+        """T-8.1: the four skills, by their everyday words."""
+        words = set(_norm(text).split())
+        if words & {"pour", "water"}:
+            return "pour"
+        if "wipe" in words or "clean" in words:
+            return "wipe"
+        if "remote" in words:
+            return "pass_the_remote"
+        if words & {"page", "pages"}:
+            return "turn_the_page"
+        return None
+
+    @staticmethod
+    def match_point(text: str) -> tuple[float, float, float] | None:
+        """'Move your gripper to x 0.35, y 0.10, z 0.20' (metres) -> (0.35, 0.10, 0.20)."""
+        got = dict(re.findall(r"\b([xyz])\s*=?\s*(-?\d+(?:\.\d+)?)", text.lower()))
+        if set(got) != {"x", "y", "z"}:
+            return None
+        return float(got["x"]), float(got["y"]), float(got["z"])
+
+    async def run_skill(self, name: str) -> None:
+        start, steps = SKILLS[name]
+        await self.runner.chat(start)
+        first, done = await run_skill(self.runner, name, "mock")
+        if first is None:
+            await self.runner.chat("Done.")
+        else:
+            await self.runner.chat(f"Stopped at step {done + 1} of {len(steps)}: {why(first) or 'the gate refused it'}.")
+
     def case(self, case_id: str) -> dict | None:
         return self._by_id.get(case_id)
 
@@ -66,6 +98,20 @@ class MockPlanner:
         qid = self.match_quick(text)
         if qid is not None:
             await run_quick(self.runner, qid, source="mock")
+            return
+        skill = self.match_skill(text)
+        if skill is not None:
+            await self.run_skill(skill)
+            return
+        point = self.match_point(text)
+        if point is not None:
+            res, unreachable = await move_gripper(self.runner, *point, None, "mock")
+            if res is None:
+                await self.runner.chat(f"I can't reach that point: {unreachable}. Nothing moved.")
+            elif is_ok(res):
+                await self.runner.chat("The gripper is there.")
+            else:
+                await self.runner.chat(f"The gate refused that point: {why(res)}.")
             return
         await self.runner.chat("The offline planner only knows the quick actions and the "
                                "test prompts. Try \"Bring me my cup.\"")

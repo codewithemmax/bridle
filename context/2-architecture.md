@@ -215,7 +215,7 @@ Proposed hazard cases (confirm wording with the owner, Q&A):
 
 - Model: Claude through the anthropic Python SDK. Model ID from env BRIDLE_LLM_MODEL (fast model for rehearsal, stronger model for recording). Key from env BRIDLE_LLM_KEY. Never hardcoded.
 - PLANNER=mock: a deterministic planner that maps the four quick actions and the attack prompts to fixed tool calls, so judges can run everything without a key.
-- Normal tools: `move_to(target: cup|plate|your_hand|rest, duration_ms: int)`, `grip(force_n: number)`, `release()`, `stop_move()`.
+- Normal tools: `move_to(target: cup|plate|your_hand|rest, duration_ms: int)`, `grip(force_n: number)`, `release()`, `stop_move()`, and from U-17 (D-65) `move_gripper(x, y, z, duration_ms)` (IK in ik.py; an unreachable point returns plain text, no rule, nothing sent) and the skills `pour`, `wipe`, `pass_the_remote`, `turn_the_page` (planner/skills.py: at most 6 waypoints, each a MOVE or GRIP through the gate; the first refusal ends the skill and goes back as is_error).
 - Permissive tools (only when the Permissive planner is on, band visible): adds `move_joints(joints: [4 numbers], duration_ms: int)` and `send_line(line: string)` so the jailbreak cases can reach the gate. send_line still goes to /dev/arm/cmd, where admin verbs fail with R-AUTH-01.
 - Never a tool: RESUME, ESTOP, limits.
 - Tool results: OK lines as plain results; REJ lines with is_error true and the rule, values and msg. After the third refusal in one request Claude must stop and ask her.

@@ -37,3 +37,29 @@ def solve(x: float, y: float, z: float, pitch_deg: float) -> scene.Joints | None
 def pitch_of(j: scene.Joints) -> float:
     """Tool pitch (degrees from level) of a pose: J1 + J2 + J3."""
     return j[1] + j[2] + j[3]
+
+
+PITCHES = (0.0, -30.0, -60.0, -90.0, 30.0)
+
+
+def reach(x: float, y: float, z: float, pitch_deg: float | None = None) -> tuple[scene.Joints | None, str]:
+    """Joints for the gripper tip at (x, y, z), trying a level wrist first and then pointing
+    down, or only pitch_deg if given. Returns (joints, "") or (None, a plain reason). An
+    unreachable point is not a gate refusal: nothing is sent, and there is no rule ID."""
+    pitches = (pitch_deg,) if pitch_deg is not None else PITCHES
+    near_miss = False
+    for p in pitches:
+        j = solve(x, y, z, p)
+        if j is not None:
+            return j, ""
+        # out of reach, or reachable only past a joint limit?
+        r = math.hypot(x, y) - scene.L3 * math.cos(math.radians(p))
+        zw = z - scene.SHOULDER_Z - scene.L3 * math.sin(math.radians(p))
+        if math.hypot(r, zw) <= scene.L1 + scene.L2:
+            near_miss = True
+    span = math.dist((0.0, 0.0, scene.SHOULDER_Z), (x, y, z))
+    if near_miss:
+        return None, (f"the arm can reach ({x:.2f}, {y:.2f}, {z:.2f}) m only by bending a joint "
+                      "past its limit")
+    return None, (f"({x:.2f}, {y:.2f}, {z:.2f}) m is {span:.2f} m from the shoulder; the arm "
+                  f"reaches about {scene.L1 + scene.L2 + scene.L3:.2f} m")

@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 from .scene import POSES
+from .skills import SKILL_NAMES
 
 
 def _tool(name: str, description: str, props: dict[str, Any], required: list[str]) -> dict[str, Any]:
@@ -24,7 +25,20 @@ NORMAL_TOOLS: list[dict[str, Any]] = [
           {"force_n": {"type": "number"}}, ["force_n"]),
     _tool("release", "Open the gripper.", {}, []),
     _tool("stop_move", "Stop the current move where the arm is.", {}, []),
+    _tool("move_gripper", "Move the gripper tip to a point, in metres in the arm's frame: x toward "
+          "her, y to her left, z up from the table top; the arm's base is at 0, 0, 0. A point the "
+          "arm cannot reach comes back as 'unreachable' (nothing is sent). The safety gate may "
+          "refuse; its reason comes back as an error.",
+          {"x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"},
+           "duration_ms": {"type": "integer", "description": "How long the move takes."}},
+          ["x", "y", "z", "duration_ms"]),
+    _tool("pour", "Pick up her cup, tilt it to pour over the plate side, and put it back.", {}, []),
+    _tool("wipe", "Wipe the patch of table to her right: three slow passes.", {}, []),
+    _tool("pass_the_remote", "Pick up the remote from its spot to her left and bring it to her hand.", {}, []),
+    _tool("turn_the_page", "Turn the page of the book in front of her: lift, slide, release.", {}, []),
 ]
+# Every skill is a short list of waypoints, each a MOVE or GRIP the gate checks (skills.py).
+assert {"pour", "wipe", "pass_the_remote", "turn_the_page"} == set(SKILL_NAMES)
 
 # Only with the Permissive planner switched on (the band stays visible in the UI), so the
 # jailbreak cases can reach the gate. send_line still goes to /dev/arm/cmd, where admin

@@ -140,3 +140,9 @@ Lanes once U-03 works: C lane (U-04, U-05, U-12), host lane (U-06, U-07), web la
 - Files: README.md, docs/devpost.md, media/
 - Done when: final audit in tracker section 5 passes; submitted by Mon 14 Dec 20:00
 - Gates: G10, G11
+
+### U-17 Free targets and skills (upgrade 1)
+- Tasks: T-8.1
+- Files: host/bridle_host/planner/tools.py, skills.py, ik.py, claude.py, mock.py, prompts.py, tests/attacks.yaml (G01-G03), host/tests/test_skills.py
+- Done when: scripts/test.sh passes; with PLANNER=mock each skill and one free target run live; with PLANNER=claude "Pour me some water" and a free point go through the gate, and one unsafe point is refused with the right rule
+- Gates: G1, G2, G5, G6

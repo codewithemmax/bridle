@@ -84,6 +84,24 @@ All measured on this project's QEMU VM on an 8 GB Core i3 laptop. Relative behav
 
 Needs QNX SDP 8.0 (`~/qnx800`), a QNX 8.0 x86_64 QEMU image in `~/bridle-vm` (not in this repo), Python 3.12 and Bun installed in the same Linux or WSL environment (bun.sh; a Windows Bun on the WSL path is not used by the scripts). Without QNX you can still run the gate tests: `scripts/test.sh` builds `validate.c` with gcc.
 
+### Make the QNX VM image (once)
+
+The image is built on your machine from your own SDP, so it never ships in this repo. These are the options we used; all other mkqnximage options keep their defaults.
+
+```sh
+sudo apt install qemu-system-x86          # QEMU for Linux or WSL2
+sudo usermod -aG kvm "$USER"              # then log out and in; check that /dev/kvm exists
+ls ~/.ssh/id_ed25519.pub || ssh-keygen -t ed25519   # the key the VM will trust for root
+
+source ~/qnx800/qnxsdp-env.sh
+mkdir -p ~/bridle-vm && cd ~/bridle-vm
+mkqnximage --type=qemu --arch=x86_64 --ip=dhcp --ssh-ident="$HOME/.ssh/id_ed25519.pub" --build
+```
+
+This writes `output/ifs.bin` and `output/disk-qemu.vmdk` (2 CPUs, 1 GB RAM, a 60 MB `/data` partition). Start it with `scripts/run.sh`, not `mkqnximage --run`: `--run` needs a network bridge (`br0`) that WSL2 does not have, so `run.sh` uses QEMU's user-mode networking and forwards ports 2222, 7001 and 7002 on 127.0.0.1. If the image lives somewhere else, set `VM_DIR` in `.env`.
+
+### Start everything
+
 ```sh
 source ~/qnx800/qnxsdp-env.sh
 cp .env.example .env          # PLANNER=mock needs no key

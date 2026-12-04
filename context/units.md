@@ -146,3 +146,9 @@ Lanes once U-03 works: C lane (U-04, U-05, U-12), host lane (U-06, U-07), web la
 - Files: host/bridle_host/planner/tools.py, skills.py, ik.py, claude.py, mock.py, prompts.py, tests/attacks.yaml (G01-G03), host/tests/test_skills.py
 - Done when: scripts/test.sh passes; with PLANNER=mock each skill and one free target run live; with PLANNER=claude "Pour me some water" and a free point go through the gate, and one unsafe point is refused with the right rule
 - Gates: G1, G2, G5, G6
+
+### U-18 Objects in the scene (upgrade 2)
+- Tasks: T-8.3
+- Files: scene/objects.yaml, tools/gen_web_data.py, host/bridle_host/scene.py, host/bridle_host/generated/, host/bridle_host/planner/table.py, handling.py, tools.py, prompts.py, claude.py, mock.py, skills.py, actions.py, scene.py, ik.py, bridge/ws.py, bridge/attacks.py, tests/attacks.yaml (J02 scene, G04), host/tests/test_objects.py, web/src/console/objects.ts, Scene.ts, ArmView3D.ts, store.ts, web/test/objects.test.ts
+- Done when: scripts/test.sh passes; with PLANNER=mock "bring me the spoon" and "pass me the remote" run end to end on the live VM, and the remote's fast approach is refused and replanned; with PLANNER=claude Claude names objects from the table list; the browser draws the objects and the held one follows the gripper
+- Gates: G1, G2, G5, G6, G7

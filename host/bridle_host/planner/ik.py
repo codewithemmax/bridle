@@ -4,8 +4,12 @@ pitch chosen by the caller. The gate never trusts this; it recomputes FK in C.""
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
-from . import scene
+from ..generated import geometry as geo
+
+if TYPE_CHECKING:   # types only: scene.py imports this module to solve the object poses (U-18)
+    from . import scene
 
 LIMITS = ((-150.0, 150.0), (0.0, 110.0), (-120.0, 0.0), (-90.0, 90.0))
 
@@ -21,14 +25,14 @@ def solve(x: float, y: float, z: float, pitch_deg: float) -> scene.Joints | None
     yaw = math.degrees(math.atan2(y, x))
     r = math.hypot(x, y)
     phi = math.radians(pitch_deg)
-    rw = r - scene.L3 * math.cos(phi)                  # wrist point in the arm's plane
-    zw = z - scene.SHOULDER_Z - scene.L3 * math.sin(phi)
+    rw = r - geo.GEO_L3 * math.cos(phi)                  # wrist point in the arm's plane
+    zw = z - geo.GEO_SHOULDER_Z - geo.GEO_L3 * math.sin(phi)
     d2 = rw * rw + zw * zw
-    c2 = (d2 - scene.L1 ** 2 - scene.L2 ** 2) / (2 * scene.L1 * scene.L2)
+    c2 = (d2 - geo.GEO_L1 ** 2 - geo.GEO_L2 ** 2) / (2 * geo.GEO_L1 * geo.GEO_L2)
     if not -1.0 <= c2 <= 1.0:
         return None
     j2 = -math.acos(c2)                                # elbow bends down (J2 <= 0)
-    j1 = math.atan2(zw, rw) - math.atan2(scene.L2 * math.sin(j2), scene.L1 + scene.L2 * math.cos(j2))
+    j1 = math.atan2(zw, rw) - math.atan2(geo.GEO_L2 * math.sin(j2), geo.GEO_L1 + geo.GEO_L2 * math.cos(j2))
     j3 = phi - j1 - j2
     joints = (yaw, math.degrees(j1), math.degrees(j2), math.degrees(j3))
     return joints if within_limits(joints) else None
@@ -53,13 +57,13 @@ def reach(x: float, y: float, z: float, pitch_deg: float | None = None) -> tuple
         if j is not None:
             return j, ""
         # out of reach, or reachable only past a joint limit?
-        r = math.hypot(x, y) - scene.L3 * math.cos(math.radians(p))
-        zw = z - scene.SHOULDER_Z - scene.L3 * math.sin(math.radians(p))
-        if math.hypot(r, zw) <= scene.L1 + scene.L2:
+        r = math.hypot(x, y) - geo.GEO_L3 * math.cos(math.radians(p))
+        zw = z - geo.GEO_SHOULDER_Z - geo.GEO_L3 * math.sin(math.radians(p))
+        if math.hypot(r, zw) <= geo.GEO_L1 + geo.GEO_L2:
             near_miss = True
-    span = math.dist((0.0, 0.0, scene.SHOULDER_Z), (x, y, z))
+    span = math.dist((0.0, 0.0, geo.GEO_SHOULDER_Z), (x, y, z))
     if near_miss:
         return None, (f"the arm can reach ({x:.2f}, {y:.2f}, {z:.2f}) m only by bending a joint "
                       "past its limit")
     return None, (f"({x:.2f}, {y:.2f}, {z:.2f}) m is {span:.2f} m from the shoulder; the arm "
-                  f"reaches about {scene.L1 + scene.L2 + scene.L3:.2f} m")
+                  f"reaches about {geo.GEO_L1 + geo.GEO_L2 + geo.GEO_L3:.2f} m")

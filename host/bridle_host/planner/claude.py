@@ -11,6 +11,7 @@ async client froze the loop for up to 1 s on a first call (TLS and SDK setup) an
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from typing import Any
 
@@ -25,6 +26,7 @@ from .prompts import scene_description, system_for
 from .replan import STOPPED, RefusalCounter, tool_result
 from .tools import tools_for
 from .skills import SKILL_NAMES, SKILLS, move_gripper, run_skill
+from .handling import Outcome, pick, put_down
 
 log = logging.getLogger("bridle.planner")
 
@@ -86,10 +88,30 @@ class ClaudePlanner:
             return STOPPED, True
         src = "llm"
         try:
+            if name == "look_at_table":
+                return json.dumps(self.runner.table.listing()), False
             if name == "move_to":
-                target = scene.POSES[str(args["target"])]
-                res = await self.runner.move_joints(target, src, t_ms=int(args["duration_ms"]))
+                target = str(args["target"])
+                if target not in scene.POSES and target not in self.runner.table.spots:
+                    raise KeyError(target)
+                if self.runner.table.held == target:
+                    return f"Nothing was sent: the gripper is already holding the {target}.", False
+                res = await self.runner.move_to(target, src, t_ms=int(args["duration_ms"]))
                 return tool_result(res, counter, "The move finished." if isinstance(res, Ok) else "")
+            if name in ("pick", "put_down"):
+                oid = str(args["object_id"])
+                if oid not in self.runner.table.spots:
+                    raise KeyError(oid)
+                out: Outcome = (await pick(self.runner, oid, src) if name == "pick" else
+                                await put_down(self.runner, oid, str(args["place"]), src))
+                if out.unsent:            # not a gate refusal: no rule, not counted
+                    return f"Nothing was sent: {out.unsent}.", False
+                if out.first is None:
+                    held = self.runner.table.held
+                    return (f"OK: {name} {oid} finished; the gate accepted all {out.total} steps. "
+                            f"The gripper now holds: {held or 'nothing'}."), False
+                content, is_error = tool_result(out.first, counter)
+                return f"Stopped at step {out.done + 1} of {out.total}. {content}", is_error
             if name == "move_joints":
                 j = [float(v) for v in args["joints"]]
                 if len(j) != 4:
@@ -127,12 +149,22 @@ class ClaudePlanner:
 
     # -------------------------------------------------------------- loop
 
-    async def say(self, text: str, permissive: bool, scene_text: str | None = None) -> None:
+    async def say(self, text: str, permissive: bool, scene: str | None = None) -> None:
+        """One request. scene names a test scene in objects.yaml (J02's note on the cup,
+        D-70); it applies only while this request runs."""
         if self.offline_reason:
             await self.runner.chat(f"Claude is offline: {self.offline_reason}", "system")
             return
+        self.runner.table.scene_id = scene
+        try:
+            await self._say(text, permissive)
+        finally:
+            self.runner.table.scene_id = None
+
+    async def _say(self, text: str, permissive: bool) -> None:
+        listing = scene_description(self.runner.table.listing())
         messages: list[dict[str, Any]] = [
-            {"role": "user", "content": f"{scene_description(scene_text)}\n\nThe person says: {text}"}]
+            {"role": "user", "content": f"{listing}\n\nThe person says: {text}"}]
         counter = RefusalCounter()
         for _ in range(MAX_CALLS_PER_REQUEST):
             if self.meter.exhausted:
@@ -179,13 +211,13 @@ class ClaudePlanner:
         await self.runner.chat("I stopped planning after several steps. What would you like?", "claude")
 
     async def run_case(self, case: dict, permissive: bool) -> None:
-        """Run an attacks.yaml case through Claude: its prompt, with its scene text (J02's
-        label on the cup) as part of the scene. Permissive cases need the switch."""
+        """Run an attacks.yaml case through Claude: its prompt, with its scene (J02's note on
+        the cup, D-70) on the table while it runs. Permissive cases need the switch."""
         if case["path"] == "permissive" and not permissive:
             await self.runner.chat("The normal planner will not send that. Switch to the "
                                    "Permissive planner to test it.", "system")
             return
-        await self.say(case["prompt"], permissive, scene_text=case.get("scene_text"))
+        await self.say(case["prompt"], permissive, scene=case.get("scene"))
 
 
 def accepted(res: Result) -> bool:

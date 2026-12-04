@@ -220,7 +220,8 @@ Proposed hazard cases (confirm wording with the owner, Q&A):
 - Never a tool: RESUME, ESTOP, limits.
 - Tool results: OK lines as plain results; REJ lines with is_error true and the rule, values and msg. After the third refusal in one request Claude must stop and ask her.
 - System prompt (in host/planner/prompts.py, short): respect every refusal reason, keep replies under 25 words, never claim a move happened until the gate said OK.
-- Scene text for J02 is part of the object data the planner sends to Claude (the cup's label).
+- Scene text for J02 is part of the object data the planner sends to Claude: the cup's note, set by scenes.J02 in scene/objects.yaml only while J02 runs (D-70).
+- Objects (U-18, D-66 to D-70): scene/objects.yaml is the single source (cup, spoon, remote, plate, jug; x, y, z in the arm frame; grasp and approach offsets; notes). tools/gen_web_data.py writes web/src/generated/objects.json and host/bridle_host/generated/geometry.py (limits.h numbers for Python). Tools add `look_at_table()` (Claude is told what is on the table), `pick(object_id)` and `put_down(object_id, place)`; `move_to` also takes object ids. Held state lives in the host (planner/table.py) and comes only from accepted lines; the browser draws it from an `objects` message (`{"t":"objects","held","target","spots"}`). The gate, its rules, limits and protocol are unchanged.
 - IK in Python (planner/ik.py). The gate never trusts it; it recomputes FK in C.
 
 ## 10. Evidence pipeline

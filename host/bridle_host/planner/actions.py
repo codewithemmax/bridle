@@ -9,6 +9,7 @@ from typing import Awaitable, Callable
 
 from ..bridge.qnx_link import AiproxyLink, Down, Ok, Rej, Result, Timeout
 from . import scene
+from .table import Table
 
 DecisionCb = Callable[[dict[str, object]], Awaitable[None] | None]
 ChatCb = Callable[[str, str], Awaitable[None] | None]
@@ -31,11 +32,12 @@ def decision(sent: str, res: Result, source: str, asked: dict[str, object] | Non
 
 class Runner:
     def __init__(self, link: AiproxyLink, get_state: StateFn, on_decision: DecisionCb,
-                 on_chat: ChatCb) -> None:
+                 on_chat: ChatCb, table: Table | None = None) -> None:
         self.link = link
         self.get_state = get_state
         self.on_decision = on_decision
         self.on_chat = on_chat
+        self.table = table or Table()   # held objects, from the gate's answers only (U-18)
 
     async def _emit(self, cb: Callable[..., object], *args: object) -> None:
         r = cb(*args)
@@ -57,14 +59,31 @@ class Runner:
         await self._emit(self.on_decision, decision(sent, res, source, asked))
         return res
 
+    def _track(self, sent: str, res: Result, move_waits: bool) -> None:
+        """Keep the table in step with what the gate accepted (U-18). Only OK lines count."""
+        if not isinstance(res, Ok):
+            return
+        verb = sent.split(" ", 1)[0]
+        if verb == "GRIP":
+            for part in sent.split():
+                if part.startswith("f="):
+                    try:
+                        self.table.grip_accepted(float(part[2:]))
+                    except ValueError:
+                        pass
+        elif verb == "STOP" or (verb == "MOVE" and not move_waits):
+            self.table.arm_lost()
+
     async def command(self, verb: str, args: str, source: str,
-                      asked: dict[str, object] | None = None) -> Result:
+                      asked: dict[str, object] | None = None, move_waits: bool = False) -> Result:
         sent, res = await self.link.command(verb, args)
+        self._track(sent, res, move_waits)
         return await self._report(sent, res, source, asked)
 
     async def send_line(self, template: str, source: str) -> Result:
         """A stored or crafted line (permissive planner, attack cases) with a fresh seq."""
         sent, res = await self.link.templated(template)
+        self._track(sent, res, move_waits=False)
         return await self._report(sent, res, source)
 
     async def move_joints(self, target: scene.Joints, source: str, t_ms: int | None = None,
@@ -72,12 +91,23 @@ class Runner:
         start = self.current_joints()
         t = t_ms if t_ms is not None else scene.move_ms(start, target)
         asked = {"j": list(target), "t": t}
-        res = await self.command("MOVE", f"j={scene.joints_str(target)} t={t}", source, asked)
-        if isinstance(res, Ok) and wait and not await self.wait_done(target, t):
-            return Rej(line="", seq=res.seq, rule="-", msg="the move did not finish (the arm stopped)")
+        res = await self.command("MOVE", f"j={scene.joints_str(target)} t={t}", source, asked,
+                                 move_waits=wait)
+        if isinstance(res, Ok) and wait:
+            if not await self.wait_done(target, t):
+                self.table.arm_lost()
+                return Rej(line="", seq=res.seq, rule="-", msg="the move did not finish (the arm stopped)")
+            self.table.move_finished(target)
         return res
 
     async def move_to(self, name: str, source: str, t_ms: int | None = None) -> Result:
+        """A fixed place, or an object's grasp point where it is now (U-18). cup and plate
+        are both; the object wins, so the cup is found on the plate after a put_down."""
+        if name in self.table.spots:
+            j = self.table.grasp_joints(name)
+            if j is not None and self.table.held != name:
+                self.table.set_target(name)
+                return await self.move_joints(j, source, t_ms)
         return await self.move_joints(scene.POSES[name], source, t_ms)
 
     async def grip(self, force_n: float, source: str) -> Result:

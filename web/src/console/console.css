@@ -7,8 +7,12 @@
 .scene-stage { position: absolute; left: 0; top: 0; width: 1280px; height: 640px; transform-origin: 0 0; transform: scale(var(--k, 1)); }
 .scene-room, .scene-arm, .scene-overlay { position: absolute; inset: 0; width: 1280px; height: 640px; }
 .scene-room svg { display: block; }
-.scene-cup { fill: var(--scene-cup); stroke: var(--scene-metal-d); stroke-width: 1.5; }
-.scene-cup.dead { fill: none; stroke: var(--neutral); stroke-dasharray: 7 6; }
+/* U-18 table objects: flat fill and ink outline, like the arm. Never a hazard look. */
+.scene-objects { position: absolute; inset: 0; width: 1280px; height: 640px; }
+.scene-object { stroke: var(--scene-metal-d); stroke-width: 1.5; }
+.scene-object.dead { fill: none !important; stroke: var(--neutral); stroke-dasharray: 7 6; }
+.scene-object-label { font: 600 18px var(--font); fill: var(--ink); paint-order: stroke;
+  stroke: var(--wall); stroke-width: 4px; stroke-linejoin: round; }
 
 .scene-text { position: absolute; left: 32px; top: 24px; right: 360px; z-index: 1; }
 .scene.compact .scene-text { position: static; padding: 24px 32px 8px; }

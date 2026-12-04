@@ -118,7 +118,8 @@ async def test_request_shape_follows_d42(gate: Gate) -> None:
     assert req["cache_control"] == {"type": "ephemeral"}
     assert "thinking" not in req             # Opus 5.5: thinking always on, effort controls it
     assert all(t["strict"] for t in req["tools"])
-    assert {t["name"] for t in req["tools"]} == {"move_to", "grip", "release", "stop_move"}
+    assert {t["name"] for t in req["tools"]} == {"move_to", "grip", "release", "stop_move", "move_gripper",
+                                                "pour", "wipe", "pass_the_remote", "turn_the_page"}  # D-65
 
 
 def test_no_tool_can_reach_the_operator_path() -> None:

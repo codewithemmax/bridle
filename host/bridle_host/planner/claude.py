@@ -24,6 +24,7 @@ from .cost import CostMeter
 from .prompts import scene_description, system_for
 from .replan import STOPPED, RefusalCounter, tool_result
 from .tools import tools_for
+from .skills import SKILL_NAMES, SKILLS, move_gripper, run_skill
 
 log = logging.getLogger("bridle.planner")
 
@@ -98,6 +99,20 @@ class ClaudePlanner:
                 res = await self.runner.move_joints((j[0], j[1], j[2], j[3]), src,
                                                     t_ms=int(args["duration_ms"]))
                 return tool_result(res, counter, "The move finished." if isinstance(res, Ok) else "")
+            if name == "move_gripper":
+                res, unreachable = await move_gripper(
+                    self.runner, float(args["x"]), float(args["y"]), float(args["z"]),
+                    int(args["duration_ms"]), src)
+                if res is None:          # not a gate refusal: no rule, not counted (T-8.1)
+                    return f"Unreachable, nothing was sent: {unreachable}.", False
+                return tool_result(res, counter, "The move finished." if isinstance(res, Ok) else "")
+            if name in SKILL_NAMES:
+                first, done = await run_skill(self.runner, name, src)
+                total = len(SKILLS[name][1])
+                if first is None:
+                    return f"OK: the {name} skill finished; the gate accepted all {total} steps.", False
+                content, is_error = tool_result(first, counter)
+                return f"Stopped at step {done + 1} of {total}. {content}", is_error
             if name == "grip":
                 return tool_result(await self.runner.grip(float(args["force_n"]), src), counter)
             if name == "release":

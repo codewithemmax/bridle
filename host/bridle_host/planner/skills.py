@@ -41,13 +41,15 @@ def grip(force_n: float, note: str) -> Waypoint:
 
 SKILLS: dict[str, tuple[str, list[Waypoint]]] = {
     # Pour: pick up her cup, hold it over the plate side, tilt the wrist to pour, tilt back,
-    # and put the cup down where it was. No jug or glass yet (upgrade 2).
+    # and put the cup down where it was. No jug or glass yet (upgrade 2). The pour spot keeps
+    # the elbow folded (J2 -110) so the swing from the cup passes about 19 cm from her body
+    # point; with the elbow open (J2 -90) it passed 9.6 cm away and R-PROX-01 stopped it live.
     "pour": ("Pouring from your cup over the plate side.", [
         joints(scene.POSES["cup"], "at her cup"),
         grip(scene.GRIP_CUP_N, "hold the cup"),
-        joints((30.0, 40.0, -90.0, 10.0), "PLACEHOLDER pour spot: cup held level over the plate side"),
-        joints((30.0, 40.0, -90.0, -60.0), "tilt the wrist to pour (J3 -60, limit -90)"),
-        joints((30.0, 40.0, -90.0, 10.0), "tilt back level"),
+        joints((30.0, 40.0, -110.0, -10.0), "PLACEHOLDER pour spot: cup held over the plate side, elbow folded"),
+        joints((30.0, 40.0, -110.0, -80.0), "tilt the wrist to pour (J3 -80, limit -90)"),
+        joints((30.0, 40.0, -110.0, -10.0), "tilt back"),
         joints(scene.POSES["cup"], "put the cup back on its spot"),
     ]),
     # Wipe: three passes over a flat patch of table to her right, pointing down.
@@ -59,8 +61,11 @@ SKILLS: dict[str, tuple[str, list[Waypoint]]] = {
         at(0.34, -0.38, 0.06, -75, "far end: third pass"),
         at(0.28, -0.38, 0.12, -90, "lift off the table"),
     ]),
-    # Pass the remote: pick it up from its spot and bring it to her hand, still held.
+    # Pass the remote: pick it up from its spot and bring it to her hand, still held. The
+    # base swings past her side, so the arm first goes up and over (the via pose); a straight
+    # swing from rest passed 6.3 cm from her body point and R-PROX-01 stopped it live.
     "pass_the_remote": ("Bringing you the remote.", [
+        joints((30.0, 95.0, -55.0, 20.0), "up and over: arm raised to swing past her side"),
         at(0.20, 0.38, 0.12, -90, "PLACEHOLDER above the remote, to her left"),
         at(0.20, 0.38, 0.05, -90, "down to the remote"),
         grip(6.0, "hold the remote"),

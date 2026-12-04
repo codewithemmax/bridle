@@ -11,6 +11,8 @@ import math
 SHOULDER_Z, L1, L2, L3 = 0.30, 0.30, 0.25, 0.10
 HEAD = (0.70, 0.00, 0.45)
 HEAD_R, NEAR_R, TABLE_Z = 0.20, 0.45, 0.02
+BODY = (0.55, 0.00, 0.20)      # her body point for the simulated distance sensor (GEO_BODY_*)
+PROX_MIN = 0.10                # R-PROX-01 stops a move closer than this (LIM_PROX_MIN_CM)
 VEL_MAX_DPS, VEL_NEAR_DPS = 45.0, 15.0
 SAMPLES = 16
 MARGIN = 1.2          # move time = fastest allowed + 20% (D-40)

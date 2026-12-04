@@ -1,6 +1,10 @@
 """T-8.1: free targets (ik.reach, move_gripper) and the four skills (skills.py)."""
 from __future__ import annotations
 
+import math
+import re
+from pathlib import Path
+
 import pytest
 
 from bridle_host.bridge.qnx_link import Ok, Rej
@@ -51,6 +55,37 @@ def test_skills_are_short_and_reachable(name: str) -> None:
     for wp in steps:
         if wp.kind == "move":
             assert wp.joints is not None and ik.within_limits(wp.joints), wp.note
+
+
+def _limits_h() -> dict[str, float]:
+    text = (Path(__file__).resolve().parents[2] / "src" / "common" / "limits.h").read_text()
+    return {k: float(v) for k, v in
+            re.findall(r"#define\s+((?:LIM|GEO)_[A-Z0-9_]+)\s+\(?\s*([-0-9.e]+)[fu]?\s*\)?", text)}
+
+
+def test_body_point_matches_limits_h() -> None:
+    lim = _limits_h()
+    assert scene.BODY == (lim["GEO_BODY_X"], lim["GEO_BODY_Y"], lim["GEO_BODY_Z"])
+    assert scene.PROX_MIN == pytest.approx(lim["LIM_PROX_MIN_CM"] / 100.0)
+
+
+# T-8.2: found live (4 Dec) that pour and pass_the_remote swung the gripper within 10 cm of
+# her body point, so R-PROX-01 stopped them. This checks the skill data only; the gate still
+# decides every line. 3 cm of margin over the rule (sensor jitter is +-0.02 cm). Closest now:
+# wipe starting from the plate pose, 14.3 cm.
+@pytest.mark.parametrize("start", list(scene.POSES))
+@pytest.mark.parametrize("name", list(SKILLS))
+def test_skill_paths_keep_clear_of_her_body(name: str, start: str) -> None:
+    cur = scene.POSES[start]
+    for wp in SKILLS[name][1]:
+        if wp.kind != "move":
+            continue
+        assert wp.joints is not None
+        n = 200
+        closest = min(math.dist(scene.fk(tuple(a + (b - a) * k / n for a, b in zip(cur, wp.joints))),
+                                scene.BODY) for k in range(n + 1))  # type: ignore[arg-type]
+        assert closest >= scene.PROX_MIN + 0.03, f"{name} from {start}: {wp.note} ({closest * 100:.1f} cm)"
+        cur = wp.joints
 
 
 @pytest.mark.asyncio

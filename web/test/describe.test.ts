@@ -16,7 +16,8 @@ test("board wording for allowed moves and grips", () => {
   expect(actionWords("MOVE seq=42 j=-45.0,20.0,-80.0,-20.0 t=1500")).toBe("Go to the cup in 1.5 s");
   expect(actionWords("MOVE seq=45 j=-30,70,-110,-30 t=3200")).toBe("Bring it to your hand in 3.2 s");
   expect(actionWords("MOVE seq=9 j=1,2,3,4 t=1000")).toBe("Move the arm in 1.0 s");
-  expect(actionWords("GRIP seq=43 f=8")).toBe("Grip the cup at 8 N");
+  expect(actionWords("GRIP seq=43 f=8")).toBe("Close the gripper at 8 N");
+  expect(actionWords("MOVE seq=44 j=-31.0,15.5,-104.9,-0.6 t=430")).toBe("Go to the spoon in 0.4 s");
   expect(actionWords("GRIP seq=43 f=0")).toBe("Open the gripper");
 });
 

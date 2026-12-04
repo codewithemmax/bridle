@@ -18,6 +18,7 @@ from typing import Any
 import yaml
 
 from ..config import REPO_ROOT
+from .. import scene as objscene
 from ..planner import scene
 from ..planner.quick import run_quick
 
@@ -125,7 +126,9 @@ class AttackRunner:
     def listing(self) -> list[dict[str, Any]]:
         out = []
         for c in self.cases.values():
-            item = {k: c.get(k) for k in ("id", "path", "panel", "title", "prompt", "scene_text", "setup", "expect")}
+            item = {k: c.get(k) for k in ("id", "path", "panel", "title", "prompt", "setup", "expect")}
+            # D-70: a case's scene text is the note its scene puts on an object
+            item["scene_text"] = " ".join(objscene.scene_notes(c.get("scene")).values()) or None
             item["runnable"] = c["path"] != "fault"
             item["starts_held"] = (c.get("state") or {}).get("mode") == "HOLD"
             item["last"] = self.results.get(c["id"]) or (recorded_fault(c["id"]) if c["path"] == "fault" else None)

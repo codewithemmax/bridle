@@ -10,6 +10,8 @@ Built for the QNX Global Hackathon (Robotics & Medical).
 
 A person asks for help ("Bring me my cup"). Claude plans the moves and calls tools. Every line it sends goes to `/dev/arm/cmd` on QNX, where **armgate** checks it with a sampled path check against fixed limits and zones, then either moves the simulated arm or refuses with a rule ID and a reason Claude can use to replan. The browser console shows what was asked and what was done (the rein), every decision, and the gate's own state. The browser never decides; every verdict comes from armgate.
 
+The simulated table holds five objects (a cup, a spoon, a TV remote, a plate and a water jug), defined once in `scene/objects.yaml`. Claude is told what is on the table with every request and names objects ("the spoon"), and it can pick them up and put them down. Each step is still its own MOVE or GRIP line through the gate, which knows nothing about objects and checks only the geometry of each move. What the arm holds is simulation only: there is no contact physics and no object sensor. The host counts an object as held when the gate accepts a grip while the arm's last finished move ended at that object's grasp point, and as released when the gate accepts a release. The remote lies by her hand, so a fast move down onto it is refused (R-ZONE-02) and Claude has to slow down.
+
 ## Architecture
 
 | Process (QNX) | User | Priority | Job |

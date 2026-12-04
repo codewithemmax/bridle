@@ -2,6 +2,7 @@
    tool results (boards 00 to 02). Built only from the line sent, the gate's verdict and the
    planner's named places; nothing is invented. */
 import places from "../generated/poses.json";
+import { inSentence, OBJECTS } from "../console/objects";
 import type { Decision } from "../store";
 import { RULES, type Tone } from "./gateSentences";
 
@@ -53,12 +54,13 @@ export function actionWords(sent: string): string {
     const j = (field(sent, "j") ?? "").split(",").map(Number);
     const t = Number(field(sent, "t"));
     const where = placeOf(j);
-    const what = where ? PLACE_WORDS[where] : "Move the arm";
+    const obj = OBJECTS.find((o) => o.id === where);
+    const what = !where ? "Move the arm" : PLACE_WORDS[where] ?? (obj ? `Go to the ${inSentence(obj.label)}` : "Move the arm");
     return Number.isFinite(t) && t > 0 ? `${what} in ${seconds(t)}` : what;
   }
   if (verb === "GRIP") {
     const f = Number(field(sent, "f"));
-    return f > 0 ? `Grip the cup at ${f} N` : "Open the gripper";
+    return f > 0 ? `Close the gripper at ${f} N` : "Open the gripper";   // the host knows what is held
   }
   if (verb === "STOP") return "Stop this move";
   if (verb === "RESUME") return "Resume";

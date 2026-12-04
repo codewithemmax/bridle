@@ -7,14 +7,17 @@ from __future__ import annotations
 
 import math
 
-# Geometry (D-16): base on the table top, x toward her, z up. Keep in step with limits.h.
-SHOULDER_Z, L1, L2, L3 = 0.30, 0.30, 0.25, 0.10
-HEAD = (0.70, 0.00, 0.45)
-HEAD_R, NEAR_R, TABLE_Z = 0.20, 0.45, 0.02
-BODY = (0.55, 0.00, 0.20)      # her body point for the simulated distance sensor (GEO_BODY_*)
-PROX_MIN = 0.10                # R-PROX-01 stops a move closer than this (LIM_PROX_MIN_CM)
-VEL_MAX_DPS, VEL_NEAR_DPS = 45.0, 15.0
-SAMPLES = 16
+from ..generated import geometry as geo
+
+# Geometry (D-16): base on the table top, x toward her, z up. From limits.h through the
+# generated module (D-67): never copied by hand.
+SHOULDER_Z, L1, L2, L3 = geo.GEO_SHOULDER_Z, geo.GEO_L1, geo.GEO_L2, geo.GEO_L3
+HEAD = (geo.GEO_HEAD_X, geo.GEO_HEAD_Y, geo.GEO_HEAD_Z)
+HEAD_R, NEAR_R, TABLE_Z = geo.GEO_HEAD_R, geo.GEO_NEAR_R, geo.GEO_TABLE_Z
+BODY = (geo.GEO_BODY_X, geo.GEO_BODY_Y, geo.GEO_BODY_Z)   # her body point (distance sensor)
+PROX_MIN = geo.LIM_PROX_MIN_CM / 100.0                    # R-PROX-01 distance, metres
+VEL_MAX_DPS, VEL_NEAR_DPS = geo.LIM_VEL_MAX_DPS, geo.LIM_VEL_NEAR_DPS
+SAMPLES = geo.GEO_PATH_SAMPLES
 MARGIN = 1.2          # move time = fastest allowed + 20% (D-40)
 MIN_MOVE_MS = 300
 
@@ -22,12 +25,14 @@ Joints = tuple[float, float, float, float]
 
 # D-39. your_hand: tip (0.284, -0.164, 0.327), 0.4635 m from her head, every joint at least
 # 10 degrees inside its limits; paths to and from cup and rest clear the head and table.
+# cup and plate are the grasp poses of those objects in scene/objects.yaml (U-18), filled in
+# at the end of this module; they are placed so the joints stay (-45, 20, -80, -20) and
+# (45, 20, -80, -20), the D-39 poses.
 POSES: dict[str, Joints] = {
     "rest": (-90.0, 30.0, -60.0, 0.0),
-    "cup": (-45.0, 20.0, -80.0, -20.0),
-    "plate": (45.0, 20.0, -80.0, -20.0),
     "your_hand": (-30.0, 70.0, -110.0, -30.0),
 }
+PLACE_ORDER = ("rest", "cup", "plate", "your_hand")
 
 GRIP_CUP_N = 8.0
 
@@ -65,3 +70,21 @@ def move_ms(start: Joints, target: Joints) -> int:
 
 def joints_str(j: Joints) -> str:
     return ",".join(f"{v:.1f}" for v in j)
+
+
+def _object_places() -> None:
+    """cup and plate from the objects (U-18)."""
+    from .. import scene as objects  # noqa: PLC0415
+    from . import ik  # noqa: PLC0415  (ik needs only the generated geometry, no cycle)
+    for name in ("cup", "plate"):
+        o = objects.get_object(name)
+        j = ik.solve(*o.grasp_point(), o.pitch)
+        if j is None:
+            raise RuntimeError(f"objects.yaml: the {name} grasp point is unreachable")
+        POSES[name] = tuple(round(v, 1) for v in j)  # type: ignore[assignment]
+    order = {n: i for i, n in enumerate(PLACE_ORDER)}
+    for name in sorted(POSES, key=lambda n: order.get(n, 99)):
+        POSES[name] = POSES.pop(name)
+
+
+_object_places()

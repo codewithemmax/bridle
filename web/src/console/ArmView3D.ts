@@ -9,9 +9,9 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import limits from "../generated/limits.json";
 import type { Joints } from "./geometry";
 import { buildArm, buildPerson, css, mat, type ArmModel } from "./models3d";
+import { OBJECTS, objectPos, type ObjectSpec, type TableFrame } from "./objects";
 
 const DEG = Math.PI / 180;
-const CUP_SPOT: Joints = [-45, 20, -80, -20]; // where the cup sits when not held (D-39)
 const FLOOR_Z = -0.76;
 
 export class ArmView3D {
@@ -21,7 +21,7 @@ export class ArmView3D {
   private camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
   private arm: ArmModel;
-  private cup: THREE.Group;
+  private objects = new Map<string, THREE.Group>();   // U-18, from objects.json
   private heat: THREE.Mesh;
   private pending = false;
 
@@ -63,16 +63,12 @@ export class ArmView3D {
     this.scene.add(this.arm.root);
     this.scene.add(buildPerson());
 
-    // the cup: a mug with a handle
-    this.cup = new THREE.Group();
-    const cupMat = mat("--scene-cup", "#FAF8F4", 0.5);
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.09, 28), cupMat);
-    body.rotation.x = Math.PI / 2;
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.006, 8, 20, Math.PI), cupMat);
-    handle.position.x = 0.036;
-    handle.rotation.set(Math.PI / 2, 0, -Math.PI / 2);
-    for (const m of [body, handle]) { m.castShadow = true; this.cup.add(m); }
-    this.scene.add(this.cup);
+    // the table objects (U-18): each group's origin is where the object sits on the table
+    for (const o of OBJECTS) {
+      const g = this.buildObject(o);
+      this.objects.set(o.id, g);
+      this.scene.add(g);
+    }
 
     // heat zone: the gate's box in the side plane (x, z), drawn across the table's depth
     this.heat = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1),
@@ -81,6 +77,34 @@ export class ArmView3D {
     this.scene.add(this.heat);
 
     new ResizeObserver(() => this.resize()).observe(this.canvas);
+  }
+
+  /* Simple shapes in existing scene colours (no new colours, never a hazard look). */
+  private buildObject(o: ObjectSpec): THREE.Group {
+    const g = new THREE.Group();
+    const add = (m: THREE.Mesh, z: number) => { m.position.z = z; m.castShadow = true; g.add(m); };
+    const upright = (geo: THREE.BufferGeometry) => { geo.rotateX(Math.PI / 2); return geo; };
+    if (o.id === "cup") {
+      const m = mat("--scene-cup", "#FAF8F4", 0.5);
+      add(new THREE.Mesh(upright(new THREE.CylinderGeometry(0.036, 0.032, 0.09, 28)), m), 0.045);
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.006, 8, 20, Math.PI), m);
+      handle.position.x = 0.036;
+      handle.rotation.set(Math.PI / 2, 0, -Math.PI / 2);
+      add(handle, 0.045);
+    } else if (o.id === "plate") {
+      add(new THREE.Mesh(upright(new THREE.CylinderGeometry(0.11, 0.09, (o.surface_dz ?? 0.02), 36)),
+        mat("--scene-cup", "#FAF8F4", 0.4)), (o.surface_dz ?? 0.02) / 2);
+    } else if (o.id === "jug") {
+      add(new THREE.Mesh(upright(new THREE.CylinderGeometry(0.05, 0.06, 0.18, 28)),
+        mat("--scene-metal", "#E9ECEE", 0.2, 0.1)), 0.09);
+    } else if (o.id === "remote") {
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.02), mat("--scene-chair", "#2F3437", 0.6)), 0.01);
+    } else if (o.id === "spoon") {
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.025, 0.008), mat("--scene-metal", "#E9ECEE", 0.25, 0.6)), 0.004);
+    } else {
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), mat("--scene-metal", "#E9ECEE")), 0.03);
+    }
+    return g;
   }
 
   private box(w: number, d: number, h: number, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
@@ -145,32 +169,26 @@ export class ArmView3D {
     for (let i = 0; i < 3; i++) this.arm.pitch[i].rotation.y = -j[i + 1] * DEG;
   }
 
-  private tipWorld(j: Joints): THREE.Vector3 {
-    this.pose(j);
-    this.arm.root.updateWorldMatrix(true, true);
-    return new THREE.Vector3().setFromMatrixPosition(this.arm.tip.matrixWorld);
-  }
-
-  /* One update from the state frame. zone is the gate's heat box, or null. */
-  update(j: Joints | null, grip: number, dead: boolean, zone: number[] | null): void {
-    const held = !!j && grip > 0.5;
-    if (!held) {
-      const spot = this.tipWorld(CUP_SPOT);       // the cup waits at its spot on the table
-      this.cup.position.set(spot.x, spot.y, 0.045);
-    }
+  /* One update from the state frame and the host's table message. zone is the gate's heat
+     box, or null. What is held is the host's flag (U-18): never guessed from the grip. */
+  update(j: Joints | null, table: TableFrame, dead: boolean, zone: number[] | null): void {
     if (j) this.pose(j);
     this.arm.root.updateWorldMatrix(true, true);
-    // fingers: open, or closed on the cup while gripping
+    const held = !!j && table.held !== null;
+    // fingers: open, or closed on the held object
     for (const [k, f] of this.arm.fingers.entries()) f.position.y = (k === 0 ? -1 : 1) * (held ? 0.042 : 0.055);
-    if (held) {
-      this.cup.position.copy(new THREE.Vector3(0.05, 0, 0).applyMatrix4(this.arm.tip.matrixWorld));
+    for (const o of OBJECTS) {
+      const g = this.objects.get(o.id);
+      if (!g) continue;
+      const p = objectPos(o, table, j);         // at the gripper if held, else its spot
+      g.position.set(p.x, p.y, p.z);
+      g.visible = !dead;
     }
     for (const m of this.arm.materials) {
       m.wireframe = dead;
       m.transparent = dead;
       m.opacity = dead ? 0.45 : 1;
     }
-    this.cup.visible = !dead;
     if (zone && zone.length === 4 && !dead) {
       this.heat.visible = true;
       this.heat.scale.set(zone[2] - zone[0], 1.0, zone[3] - zone[1]);

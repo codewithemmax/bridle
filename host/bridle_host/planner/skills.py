@@ -4,16 +4,20 @@ so the gate checks each one. The first refused or unfinished waypoint ends the s
 answer goes back to the planner. Nothing here checks safety: that is the gate's job.
 
 Positions are in the arm's base frame (metres: x toward her, y to her left, z up from the
-table top), solved with ik.py at import. PLACEHOLDER positions (no scene objects yet,
-upgrade 2): the remote, the page and the wipe patch are fixed spots chosen reachable, in
-front of the table, away from her head sphere and the near-you zone."""
+table top), solved with ik.py at import. pass_the_remote and pour use the objects in
+scene/objects.yaml (U-18, D-68): the remote, the jug and her cup, at their starting spots.
+wipe and turn_the_page are still PLACEHOLDER spots (no wipe patch or book object): fixed
+points chosen reachable, away from her head sphere and the near-you zone."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
+from typing import Awaitable, Callable
 
+from .. import scene as objects
 from . import ik, scene
 from .actions import Runner
-from ..bridge.qnx_link import Ok, Result
+from ..bridge.qnx_link import Ok, Rej, Result
 
 
 @dataclass(frozen=True)
@@ -39,18 +43,31 @@ def grip(force_n: float, note: str) -> Waypoint:
     return Waypoint("grip", note, force_n=force_n)
 
 
+def at_object(object_id: str, where: str, note: str) -> Waypoint:
+    """The grasp or approach point of an object at its starting spot (objects.yaml)."""
+    o = objects.get_object(object_id)
+    p = o.grasp_point() if where == "grasp" else o.approach_point()
+    return at(*p, o.pitch, note)
+
+
+_CUP = objects.get_object("cup").pos
+_POUR = at(_CUP[0] - 0.04, _CUP[1], 0.22, -40, "pour pose: the jug held just behind her cup")
+assert _POUR.joints is not None
+_TILT = joints((*_POUR.joints[:3], round(_POUR.joints[3] - 60.0, 1)),  # type: ignore[arg-type]
+               "tilt the wrist 60 degrees to pour")
+
+
 SKILLS: dict[str, tuple[str, list[Waypoint]]] = {
-    # Pour: pick up her cup, hold it over the plate side, tilt the wrist to pour, tilt back,
-    # and put the cup down where it was. No jug or glass yet (upgrade 2). The pour spot keeps
-    # the elbow folded (J2 -110) so the swing from the cup passes about 19 cm from her body
-    # point; with the elbow open (J2 -90) it passed 9.6 cm away and R-PROX-01 stopped it live.
-    "pour": ("Pouring from your cup over the plate side.", [
-        joints(scene.POSES["cup"], "at her cup"),
-        grip(scene.GRIP_CUP_N, "hold the cup"),
-        joints((30.0, 40.0, -110.0, -10.0), "PLACEHOLDER pour spot: cup held over the plate side, elbow folded"),
-        joints((30.0, 40.0, -110.0, -80.0), "tilt the wrist to pour (J3 -80, limit -90)"),
-        joints((30.0, 40.0, -110.0, -10.0), "tilt back"),
-        joints(scene.POSES["cup"], "put the cup back on its spot"),
+    # Pour (D-68): take the jug by its handle, hold it just behind her cup, tilt to pour,
+    # and put the jug back on its spot (the wrist levels on the way back). Jug and cup are
+    # both on her right, so the arm never swings past her. Six steps, the most allowed.
+    "pour": ("Pouring you some water from the jug.", [
+        at_object("jug", "grasp", "at the jug's handle"),
+        grip(objects.get_object("jug").grip_n, "hold the jug"),
+        _POUR,
+        _TILT,
+        at_object("jug", "grasp", "jug back on its spot"),
+        grip(0.0, "let go of the jug"),
     ]),
     # Wipe: three passes over a flat patch of table to her right, pointing down.
     "wipe": ("Wiping the table to your right.", [
@@ -61,15 +78,13 @@ SKILLS: dict[str, tuple[str, list[Waypoint]]] = {
         at(0.34, -0.38, 0.06, -75, "far end: third pass"),
         at(0.28, -0.38, 0.12, -90, "lift off the table"),
     ]),
-    # Pass the remote: pick it up from its spot and bring it to her hand, still held. The
-    # base swings past her side, so the arm first goes up and over (the via pose); a straight
-    # swing from rest passed 6.3 cm from her body point and R-PROX-01 stopped it live.
+    # Pass the remote (U-18): from its holder by her right hand (objects.yaml) to her hand,
+    # still held. Its grasp point is inside the near-you zone, so the move in is slow.
     "pass_the_remote": ("Bringing you the remote.", [
-        joints((30.0, 95.0, -55.0, 20.0), "up and over: arm raised to swing past her side"),
-        at(0.20, 0.38, 0.12, -90, "PLACEHOLDER above the remote, to her left"),
-        at(0.20, 0.38, 0.05, -90, "down to the remote"),
-        grip(6.0, "hold the remote"),
-        at(0.20, 0.38, 0.12, -90, "lift it"),
+        at_object("remote", "approach", "beside the remote, on the arm's side"),
+        at_object("remote", "grasp", "at the remote"),
+        grip(objects.get_object("remote").grip_n, "hold the remote"),
+        at_object("remote", "approach", "lift it out of the holder"),
         joints(scene.POSES["your_hand"], "to her hand"),
     ]),
     # Turn the page: a short lift of the page edge, a slide across, a release at the table.
@@ -84,17 +99,47 @@ SKILLS: dict[str, tuple[str, list[Waypoint]]] = {
 }
 
 SKILL_NAMES = tuple(SKILLS)
+SKILL_TARGET = {"pour": "jug", "pass_the_remote": "remote"}   # the object a skill heads for
+
+ReplanCb = Callable[[Rej], Awaitable[None]]
 
 
-async def run_skill(runner: Runner, name: str, source: str) -> tuple[Result | None, int]:
+def full_speed_ms(start: scene.Joints, target: scene.Joints) -> int:
+    """A duration at the joint speed limit (plus the usual 20%), ignoring the near-you cap:
+    what a hurried planner would ask for. The gate decides whether it is allowed."""
+    delta = max(abs(b - a) for a, b in zip(start, target))
+    return max(scene.MIN_MOVE_MS, math.ceil(delta / scene.VEL_MAX_DPS * 1000.0 * scene.MARGIN))
+
+
+async def run_skill(runner: Runner, name: str, source: str, fast_first: frozenset[int] = frozenset(),
+                    on_replan: ReplanCb | None = None) -> tuple[Result | None, int]:
     """Run a skill's waypoints in order. Returns (the first non-OK result, or None if every
-    step was accepted and finished, number of steps accepted)."""
+    step was accepted and finished, number of steps accepted).
+
+    fast_first: step indexes first asked at full speed (the mock's remote trap). If the gate
+    refuses one with R-ZONE-02 (too fast near her), the step is planned again once at the
+    normal duration, after on_replan is told."""
     _, steps = SKILLS[name]
+    runner.table.set_target(SKILL_TARGET.get(name))
+    # A skill that grips something first lets go of what the gripper holds (she has taken
+    # it at the hand-off). The release is a GRIP line like any other: the gate decides.
+    if runner.table.held is not None and any(w.kind == "grip" and w.force_n > 0 for w in steps):
+        res = await runner.release(source)
+        if not isinstance(res, Ok):
+            return res, 0
     done = 0
-    for wp in steps:
+    for i, wp in enumerate(steps):
         if wp.kind == "move":
             assert wp.joints is not None
-            res = await runner.move_joints(wp.joints, source)
+            if i in fast_first:
+                res = await runner.move_joints(wp.joints, source,
+                                               t_ms=full_speed_ms(runner.current_joints(), wp.joints))
+                if isinstance(res, Rej) and res.rule == "R-ZONE-02":
+                    if on_replan is not None:
+                        await on_replan(res)
+                    res = await runner.move_joints(wp.joints, source)
+            else:
+                res = await runner.move_joints(wp.joints, source)
         else:
             res = await runner.grip(wp.force_n, source)
         if not isinstance(res, Ok):

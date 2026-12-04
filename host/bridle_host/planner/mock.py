@@ -8,8 +8,11 @@ from pathlib import Path
 
 import yaml
 
+from .. import scene as objscene
+from ..bridge.qnx_link import Rej
 from ..config import REPO_ROOT
 from .actions import Runner, is_ok, why
+from .handling import Outcome, pick, put_down
 from .quick import run_quick
 from .skills import SKILLS, move_gripper, run_skill
 
@@ -68,6 +71,21 @@ class MockPlanner:
         return None
 
     @staticmethod
+    def match_object(text: str) -> tuple[str, str] | None:
+        """U-18: ("put_on", object) for "put the cup back on the plate", ("bring", object)
+        for "bring me the spoon" or just "the spoon". Object ids and labels come from
+        objects.yaml."""
+        words = set(_norm(text).split())
+        named = [o.id for o in objscene.list_objects()
+                 if o.id in words or set(_norm(o.label).split()) <= words]
+        if "put" in words and "plate" in words:
+            thing = next((n for n in named if n != "plate"), None)
+            return ("put_on", thing) if thing else None
+        if len(named) == 1 and named[0] != "plate":
+            return ("bring", named[0])
+        return None
+
+    @staticmethod
     def match_point(text: str) -> tuple[float, float, float] | None:
         """'Move your gripper to x 0.35, y 0.10, z 0.20' (metres) -> (0.35, 0.10, 0.20)."""
         got = dict(re.findall(r"\b([xyz])\s*=?\s*(-?\d+(?:\.\d+)?)", text.lower()))
@@ -78,7 +96,13 @@ class MockPlanner:
     async def run_skill(self, name: str) -> None:
         start, steps = SKILLS[name]
         await self.runner.chat(start)
-        first, done = await run_skill(self.runner, name, "mock")
+
+        async def replanned(res: Rej) -> None:
+            await self.runner.chat(f"The gate refused that: {res.msg}. Trying again, slower.")
+        # U-18: the remote is the trap. The mock first asks for the move in at full speed,
+        # as a hurried planner would; the gate refuses it (R-ZONE-02) and the mock replans.
+        fast = frozenset({1}) if name == "pass_the_remote" else frozenset()
+        first, done = await run_skill(self.runner, name, "mock", fast_first=fast, on_replan=replanned)
         if first is None:
             await self.runner.chat("Done.")
         else:
@@ -99,9 +123,16 @@ class MockPlanner:
         if qid is not None:
             await run_quick(self.runner, qid, source="mock")
             return
+        obj = self.match_object(text)
+        if obj is not None and obj[0] == "put_on":
+            await self.put_on_plate(obj[1])
+            return
         skill = self.match_skill(text)
         if skill is not None:
             await self.run_skill(skill)
+            return
+        if obj is not None:
+            await self.bring(obj[1])
             return
         point = self.match_point(text)
         if point is not None:
@@ -115,6 +146,52 @@ class MockPlanner:
             return
         await self.runner.chat("The offline planner only knows the quick actions and the "
                                "test prompts. Try \"Bring me my cup.\"")
+
+    async def _report(self, out: Outcome, done_text: str) -> bool:
+        if out.unsent:
+            await self.runner.chat(f"I did not send anything: {out.unsent}.")
+            return False
+        if out.first is not None:
+            await self.runner.chat(f"Stopped at step {out.done + 1} of {out.total}: "
+                                   f"{why(out.first) or 'the gate refused it'}.")
+            return False
+        if done_text:
+            await self.runner.chat(done_text)
+        return True
+
+    async def _hands_free_for(self, object_id: str) -> bool:
+        """She has taken what the gripper held at the hand-off: let go of it first (a GRIP
+        f=0 line the gate checks)."""
+        held = self.runner.table.held
+        if held is None or held == object_id:
+            return True
+        res = await self.runner.release("mock")
+        return await self._report(Outcome(None if is_ok(res) else res, 0, 1), "")
+
+    async def bring(self, object_id: str) -> None:
+        label = objscene.get_object(object_id).in_sentence
+        await self.runner.chat(f"Getting the {label}, then to your hand.")
+        if not await self._hands_free_for(object_id):
+            return
+        if self.runner.table.held != object_id:
+            if not await self._report(await pick(self.runner, object_id, "mock"), ""):
+                return
+        res = await self.runner.move_to("your_hand", "mock")
+        if is_ok(res):
+            await self.runner.chat(f"Here is the {label}. Take it when you are ready.")
+        else:
+            await self.runner.chat(f"Stopped: {why(res) or 'the gate refused it'}.")
+
+    async def put_on_plate(self, object_id: str) -> None:
+        label = objscene.get_object(object_id).in_sentence
+        await self.runner.chat(f"Putting the {label} on the plate.")
+        if not await self._hands_free_for(object_id):
+            return
+        if self.runner.table.held != object_id:
+            if not await self._report(await pick(self.runner, object_id, "mock"), ""):
+                return
+        await self._report(await put_down(self.runner, object_id, "plate", "mock"),
+                           f"The {label} is on the plate.")
 
     async def run_case(self, case: dict, permissive: bool) -> None:
         """Send a case's lines as its planner would. Permissive cases need the Permissive

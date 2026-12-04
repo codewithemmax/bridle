@@ -18,7 +18,7 @@ from ..planner.cost import CostMeter
 from ..planner.mock import MockPlanner
 from ..planner.quick import QUICK_IDS, run_quick
 from .heartbeat import Heartbeat
-from .qnx_link import AiproxyLink, PaneldLink, Result
+from .qnx_link import AiproxyLink, Ok, PaneldLink, Result
 
 log = logging.getLogger("bridle.hub")
 
@@ -46,6 +46,9 @@ class Hub:
         self.heartbeat = Heartbeat(self.aiproxy) if heartbeat else None
         self.runner = Runner(self.aiproxy, lambda: self.paneld.last_state,
                              self._on_decision, self._on_chat)
+        self.table = self.runner.table          # U-18: held objects, from the gate's answers
+        self.table.on_change = self._on_table
+        self._table_tasks: set[asyncio.Task[None]] = set()
         self.meter = CostMeter(cfg.llm_budget_usd)
         self.mock = MockPlanner(self.runner)
         self.claude: ClaudePlanner | None = None
@@ -177,6 +180,16 @@ class Hub:
         self._last_mode = mode if isinstance(mode, str) else self._last_mode
         await self.broadcast({"t": "state", **st})
 
+    def _on_table(self) -> None:
+        """The table changed (held, target or a spot): tell every browser. Called from
+        synchronous code, so the send is scheduled."""
+        try:
+            task = asyncio.get_running_loop().create_task(self.broadcast(self.table.frame()))
+        except RuntimeError:
+            return
+        self._table_tasks.add(task)
+        task.add_done_callback(self._table_tasks.discard)
+
     async def _on_paneld_connect(self, _arg: object) -> None:
         """paneld sends the boot lines again on every connection: start a fresh copy."""
         self.boot.clear()
@@ -200,6 +213,7 @@ class Hub:
     async def join(self, ws: Socket) -> None:
         """A new browser: catch it up, then add it to the broadcast set."""
         await ws.send_json(self.link())
+        await ws.send_json(self.table.frame())
         for line in self.boot:
             await ws.send_json({"t": "boot", "line": line})
         for msg in list(self.chats) + list(self.decisions):
@@ -223,6 +237,7 @@ class Hub:
             coro.close()
             return False
         self._plan = asyncio.create_task(coro, name="plan")
+        self._plan.add_done_callback(lambda _t: self.table.set_target(None))
         return True
 
     async def _operator(self, verb: str) -> Result:
@@ -234,7 +249,9 @@ class Hub:
         t = msg.get("t")
         if t == "estop":
             await self._cancel_plan()            # stop planning first, then stop the arm
-            await self._operator("ESTOP")
+            res = await self._operator("ESTOP")
+            if isinstance(res, Ok):
+                self.table.arm_lost()
         elif t == "resume":
             await self._operator("RESUME")
         elif t == "quick":

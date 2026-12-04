@@ -9,12 +9,12 @@ import { copyFor, RULES } from "../copy/gateSentences";
 import { EVENT_WORDS, shortSeq } from "../copy/describe";
 import { icon } from "../shell/icons";
 import type { TelemetryStore } from "../store";
-import { chain, tip, toPx, type Joints } from "./geometry";
+import { chain, toPx, type Joints } from "./geometry";
+import { describeObjects, labelSvg, layout, objectsSvg, targetLabel } from "./objects";
 import { growRein, reinSvg, startRein, type ReinState } from "../motif/rein";
 
 const W = 1280;
 const H = 640;
-const CUP_SPOT: Joints = [-45, 20, -80, -20];   // D-39 cup pose: where the cup sits when not held
 const LINK_PX = [26, 22, 18, 14];               // drawn thickness: column, upper arm, forearm, wrist
 const JOINT_PX = [17, 14, 11];
 
@@ -112,7 +112,8 @@ export class Scene {
   readonly el: HTMLElement;
   private store: TelemetryStore;
   private arm: ArmView;
-  private cup: SVGRectElement;
+  private objectsLayer: SVGSVGElement;
+  private labelLayer: SVGGElement;
   private live: HTMLElement;
   private said: HTMLElement;
   private request: HTMLElement;
@@ -157,16 +158,18 @@ export class Scene {
     this.overlay.setAttribute("viewBox", `0 0 ${W} ${H}`);
     this.overlay.setAttribute("class", "scene-overlay");
     this.overlay.setAttribute("aria-hidden", "true");
-    this.cup = document.createElementNS(ns, "rect");
-    this.cup.setAttribute("width", "34");
-    this.cup.setAttribute("height", "40");
-    this.cup.setAttribute("rx", "4");
-    this.cup.setAttribute("class", "scene-cup");
+    // U-18: the table objects, between the room and the arm (hazard-free: never a hazard look)
+    this.objectsLayer = document.createElementNS(ns, "svg");
+    this.objectsLayer.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    this.objectsLayer.setAttribute("class", "scene-objects");
+    this.objectsLayer.setAttribute("aria-hidden", "true");
+    this.labelLayer = document.createElementNS(ns, "g");
+    this.labelLayer.setAttribute("class", "object-labels");
     this.reinLayer = document.createElementNS(ns, "g");
     this.reinLayer.setAttribute("class", "rein");
     this.hazardLayer = document.createElementNS(ns, "g");
     this.hazardLayer.setAttribute("class", "hazards");
-    this.overlay.append(this.hazardLayer, this.reinLayer, this.cup);
+    this.overlay.append(this.hazardLayer, this.reinLayer, this.labelLayer);
 
     const text = document.createElement("div");
     text.className = "scene-text";
@@ -205,7 +208,7 @@ export class Scene {
     this.alert.setAttribute("role", "alert");
     text.append(this.live, this.said, this.request, line, this.detail, act, this.alert);
 
-    stage.append(room, this.arm.canvas, this.overlay);
+    stage.append(room, this.objectsLayer, this.arm.canvas, this.overlay);
     this.pic.append(stage);
     // view switch (D-63): the illustrated side view (default, as on the boards) or 3D
     this.viewSwitch = document.createElement("div");
@@ -251,20 +254,20 @@ export class Scene {
     const f = s.frame;
     const dead = d.state === "not_live" || d.state === "connecting";
 
-    // the arm and the cup, only from the state frame
+    // the arm from the state frame; the objects from the host's table message (U-18): a
+    // held object follows the gripper, and only the current target gets its name
+    const table = s.table;
     if (f && this.show3d && this.arm3d) {
-      this.arm3d.update(f.j, f.g, dead, f.zone ?? null);
+      this.arm3d.update(f.j, table, dead, f.zone ?? null);
     }
     if (f) {
       this.arm.draw(f.j, dead);
-      const held = f.g > 0.5;
-      const at = toPx(tip(held ? f.j : CUP_SPOT));
-      this.cup.setAttribute("x", String(at.x - 17));
-      this.cup.setAttribute("y", String(held ? at.y - 6 : at.y - 40));
-      this.cup.classList.toggle("dead", dead);
-      this.cup.style.display = "";
+      const placed = layout(table, f.j as Joints);
+      this.objectsLayer.innerHTML = objectsSvg(placed, dead);
+      this.labelLayer.innerHTML = labelSvg(targetLabel(placed, table), dead);
     } else {
-      this.cup.style.display = "none";
+      this.objectsLayer.innerHTML = "";
+      this.labelLayer.innerHTML = "";
     }
 
     // the rein: only measured data, never while not live (context/3 rule 3)
@@ -306,8 +309,8 @@ export class Scene {
     this.renderAction(d.state, c.chip, c.sentence);
 
     this.pic.setAttribute("aria-label",
-      "A woman in a wheelchair at her kitchen table. The simulated robot arm is mounted on the table" +
-      (f && f.g > 0.5 ? " and holds her cup. " : ". ") + `${c.chip}: ${c.sentence}`);
+      "A woman in a wheelchair at her kitchen table. The simulated robot arm is mounted on the table. " +
+      `${describeObjects(table)} ${c.chip}: ${c.sentence}`);
   }
 
   private renderAction(state: string, chip: string, sentence: string): void {

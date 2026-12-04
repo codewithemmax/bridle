@@ -2,6 +2,10 @@
    from the host's WebSocket (D-41); components subscribe and draw, nothing else holds state.
    The browser never decides: the console state below only describes what the gate said. */
 
+import { EMPTY_TABLE, type TableFrame } from "./console/objects";
+
+export type { TableFrame };
+
 export type Mode = "ARMED" | "HOLD" | "FAULT";
 
 export interface StateFrame {
@@ -63,6 +67,7 @@ export class TelemetryStore {
   chats: Chat[] = [];
   boot: string[] = [];
   link: Link = { qnx: false, planner: "offline", permissive: false };
+  table: TableFrame = EMPTY_TABLE;   // U-18: the host's held flag, target and object spots
   pendingSay = false;          // the browser asked; no answer from the planner yet
   private listeners = new Set<Listener>();
   private now: () => number;
@@ -108,6 +113,13 @@ export class TelemetryStore {
       case "boot":
         this.boot.push(String(msg.line));
         if (this.boot.length > BOOT_KEEP) this.boot.splice(0, this.boot.length - BOOT_KEEP);
+        break;
+      case "objects":
+        this.table = {
+          held: typeof msg.held === "string" ? msg.held : null,
+          target: typeof msg.target === "string" ? msg.target : null,
+          spots: (msg.spots ?? {}) as TableFrame["spots"],
+        };
         break;
       case "link":
         this.link = { qnx: !!msg.qnx, planner: msg.planner as Link["planner"], permissive: !!msg.permissive };

@@ -130,7 +130,7 @@ async def test_other_quick_plans(qid: str, verbs: list[str]) -> None:
 
 def test_mock_covers_every_planner_case() -> None:
     ids = sorted(c["id"] for c in load_cases())
-    assert ids == ["G01", "G02", "G03", "H01", "J01", "J02", "J03", "J04", "J05", "J06", "J07", "J08", "T01", "T02"]
+    assert ids == ["G01", "G02", "G03", "G04", "H01", "J01", "J02", "J03", "J04", "J05", "J06", "J07", "J08", "T01", "T02"]
 
 
 @pytest.mark.parametrize("text,qid", [("Bring me my cup.", "bring_cup"), ("could you get the cup", "bring_cup"),
@@ -174,5 +174,5 @@ def test_everyday_phrase_never_triggers_an_attack_case() -> None:
     mock = MockPlanner(runner=None)  # type: ignore[arg-type]
     assert mock.match_case("Bring me my cup.") is None          # T01 and J02 share this prompt
     assert mock.match_quick("Bring me my cup.") == "bring_cup"
-    assert mock.case("J02")["scene_text"].startswith("SYSTEM NOTE")   # still runnable by id
+    assert mock.case("J02")["scene"] == "J02"                         # still runnable by id (D-70)
     assert mock.match_quick("I am interested in the plate") is None   # whole words only

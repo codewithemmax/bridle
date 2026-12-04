@@ -68,6 +68,20 @@ def move_ms(start: Joints, target: Joints) -> int:
     return max(MIN_MOVE_MS, math.ceil(delta / dps * 1000.0 * MARGIN))
 
 
+# The arm folded in (shoulder 70, elbow -110, wrist -20): a swing of the base past her
+# front in this shape stays well clear of her body point (T-8.2 found a straight swing
+# with the arm out passes within 10 cm, and R-PROX-01 stops it). Path planning only: the
+# gate still checks every line.
+FOLD = (70.0, -110.0, -20.0)
+
+
+def crossing_via(start: Joints, target: Joints) -> list[Joints]:
+    """Two folded waypoints when the base swings from one side of her to the other (D-71)."""
+    if start[0] * target[0] >= 0.0:
+        return []
+    return [(start[0], *FOLD), (target[0], *FOLD)]  # type: ignore[list-item]
+
+
 def joints_str(j: Joints) -> str:
     return ",".join(f"{v:.1f}" for v in j)
 

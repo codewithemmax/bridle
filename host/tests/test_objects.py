@@ -435,3 +435,38 @@ async def test_mock_lets_go_before_fetching_something_else() -> None:
     await mock.say("Bring me the spoon", permissive=False)
     await mock.say("put the cup back on the plate", permissive=False)
     assert runner.table.held is None and runner.table.on_what("cup") == "plate"
+
+
+# ------------------------------------------------------------------ D-71: move_to folds to cross
+
+@pytest.mark.parametrize("a", list(scene.POSES))
+@pytest.mark.parametrize("b", list(scene.POSES))
+def test_move_to_between_places_keeps_clear_and_is_allowed(gate, a: str, b: str) -> None:
+    """Every place-to-place move_to, folds included, stays 13 cm from her body point and
+    every line is allowed by validate.c at the planner's normal durations."""
+    if a == b:
+        return
+    start, target = scene.POSES[a], scene.POSES[b]
+    legs = scene.crossing_via(start, target) + [target]
+    worst, at = _closest(legs, start)
+    assert worst >= scene.PROX_MIN + 0.03, (a, b, at, worst)
+    cur = start
+    for t in legs:
+        out = gate.run([armed(cur), _move(cur, t, scene.move_ms(cur, t))])[1]
+        assert out.startswith("OK "), (a, b, out)
+        cur = t
+
+
+@pytest.mark.asyncio
+async def test_move_to_plate_from_rest_folds_first() -> None:
+    link = FakeLink()
+    runner, _, _ = make_runner(link)
+    await runner.move_to("plate", "test", t_ms=9000)
+    assert len(link.lines) == 3
+    assert link.lines[0].split("j=")[1].startswith(scene.joints_str((-90.0, *scene.FOLD)))
+    assert link.lines[1].split("j=")[1].startswith(scene.joints_str((45.0, *scene.FOLD)))
+    assert link.lines[2].endswith("t=9000")                 # the asked duration: the last move
+    link2 = FakeLink()
+    runner2, _, _ = make_runner(link2)
+    await runner2.move_to("cup", "test")                    # same side: one line, as before
+    assert len(link2.lines) == 1

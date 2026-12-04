@@ -11,21 +11,8 @@ from dataclasses import dataclass
 
 from .. import scene as objects
 from ..bridge.qnx_link import Ok, Result
-from . import scene
 from .actions import Runner
-
-# The arm folded in (shoulder 70, elbow -110, wrist -20): a swing of the base past her
-# front in this shape stays well clear of her body point (T-8.2 found a straight swing
-# with the arm out passes within 10 cm, and R-PROX-01 stops it). Path planning only: the
-# gate still checks every line.
-FOLD = (70.0, -110.0, -20.0)
-
-
-def crossing_via(start: scene.Joints, target: scene.Joints) -> list[scene.Joints]:
-    """Two folded waypoints when the base swings from one side of her to the other."""
-    if start[0] * target[0] >= 0.0:
-        return []
-    return [(start[0], *FOLD), (target[0], *FOLD)]  # type: ignore[list-item]
+from .scene import FOLD, crossing_via  # noqa: F401  (re-exported for tests)
 
 
 @dataclass

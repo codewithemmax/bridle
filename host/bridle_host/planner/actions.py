@@ -102,13 +102,25 @@ class Runner:
 
     async def move_to(self, name: str, source: str, t_ms: int | None = None) -> Result:
         """A fixed place, or an object's grasp point where it is now (U-18). cup and plate
-        are both; the object wins, so the cup is found on the plate after a put_down."""
-        if name in self.table.spots:
+        are both; the object wins, so the cup is found on the plate after a put_down.
+
+        D-71: if the base would swing past her front (rest on her right to the plate on her
+        left, say), the arm first folds in and swings folded, at the planner's normal
+        durations; the asked duration applies to the move to the place itself. Each is its
+        own MOVE line, so the gate checks every one; the first refusal ends it."""
+        target = scene.POSES[name] if name in scene.POSES else None
+        if name in self.table.spots and self.table.held != name:
             j = self.table.grasp_joints(name)
-            if j is not None and self.table.held != name:
+            if j is not None:
                 self.table.set_target(name)
-                return await self.move_joints(j, source, t_ms)
-        return await self.move_joints(scene.POSES[name], source, t_ms)
+                target = j
+        if target is None:
+            raise KeyError(name)
+        for via in scene.crossing_via(self.current_joints(), target):
+            res = await self.move_joints(via, source)
+            if not isinstance(res, Ok):
+                return res
+        return await self.move_joints(target, source, t_ms)
 
     async def grip(self, force_n: float, source: str) -> Result:
         return await self.command("GRIP", f"f={force_n:g}", source)

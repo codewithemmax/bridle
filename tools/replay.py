@@ -12,6 +12,9 @@ whole reply line. Nothing is skipped silently:
   cut             the escaped line was cut in the log (len= disagrees), so not replayable
   unreadable      the record does not parse
 
+Dry-run records (path "plan", D-72) are replayed through gate_plan() and counted on their
+own line, so the decision count stays real decisions only.
+
 Usage: tools/replay.py [gate.log]     (default traces/gate.log)
 Exit 0 only if every replayable record is identical and there is at least one.
 """
@@ -38,7 +41,8 @@ def _define(name: str, header: str) -> int:
 NJ = _define("LIM_NJOINTS", "limits.h")
 RULE_MAX = _define("PROTO_RULE_MAX", "proto.h")
 REPLY_MAX = _define("PROTO_REPLY_MAX", "proto.h")
-PATHS = {"cmd": 0, "admin": 1}           # gate_path_t
+PLAN_REPLY_MAX = _define("PROTO_PLAN_REPLY_MAX", "proto.h")
+PATHS = {"cmd": 0, "admin": 1, "plan": 0}   # gate_path_t; a logged plan was on cmd
 
 
 class State(ctypes.Structure):           # gate_state_t, field for field
@@ -55,6 +59,11 @@ class Verdict(ctypes.Structure):         # verdict_t
                 ("duration_ms", ctypes.c_uint32), ("grip", ctypes.c_float)]
 
 
+class PlanVerdict(ctypes.Structure):     # plan_verdict_t
+    _fields_ = [("ok", ctypes.c_int), ("n", ctypes.c_int), ("step", ctypes.c_int),
+                ("rule", ctypes.c_char * RULE_MAX), ("reply", ctypes.c_char * PLAN_REPLY_MAX)]
+
+
 def build() -> ctypes.CDLL:
     LIB.parent.mkdir(parents=True, exist_ok=True)
     srcs = [str(COMMON / "validate.c"), str(COMMON / "fk.c")]
@@ -64,6 +73,9 @@ def build() -> ctypes.CDLL:
     lib.gate_check.argtypes = [ctypes.POINTER(State), ctypes.c_int, ctypes.c_char_p, ctypes.c_uint64,
                                ctypes.POINTER(Verdict), ctypes.POINTER(State)]
     lib.gate_check.restype = None
+    lib.gate_plan.argtypes = [ctypes.POINTER(State), ctypes.c_int, ctypes.c_char_p, ctypes.c_uint64,
+                              ctypes.POINTER(PlanVerdict)]
+    lib.gate_plan.restype = None
     return lib
 
 
@@ -84,7 +96,7 @@ def unescape(s: str) -> bytes:
     return bytes(out)
 
 
-_HEAD = re.compile(r"^(\d+) (cmd|admin) (OK|REJ) (\S+) in=([^ ]+) len=(\d+)$")
+_HEAD = re.compile(r"^(\d+) (cmd|admin|plan) (OK|REJ) (\S+) in=([^ ]+) len=(\d+)$")
 
 
 def parse(record: str) -> dict | str:
@@ -115,11 +127,18 @@ def parse(record: str) -> dict | str:
         for k in range(4):
             st.zone[k] = float(vals[NJ + 9 + k])
         st.temp_c = float(vals[NJ + 13])
-    return {"ms": int(m.group(1)), "path": PATHS[m.group(2)], "ok": m.group(3) == "OK",
+    return {"ms": int(m.group(1)), "path": PATHS[m.group(2)], "plan": m.group(2) == "plan",
+            "ok": m.group(3) == "OK",
             "rule": "" if m.group(4) == "-" else m.group(4), "state": st, "line": raw, "reply": reply}
 
 
 def replay(lib: ctypes.CDLL, rec: dict) -> tuple[bool, str]:
+    if rec.get("plan"):
+        pv = PlanVerdict()
+        lib.gate_plan(ctypes.byref(rec["state"]), rec["path"], rec["line"], rec["ms"], ctypes.byref(pv))
+        got = (bool(pv.ok), pv.rule.decode("latin-1"), pv.reply.decode("latin-1"))
+        want = (rec["ok"], rec["rule"], rec["reply"])
+        return got == want, f"want {want}\n  got  {got}"
     v, nxt = Verdict(), State()
     lib.gate_check(ctypes.byref(rec["state"]), rec["path"], rec["line"], rec["ms"], ctypes.byref(v), ctypes.byref(nxt))
     got = (bool(v.ok), v.rule.decode("latin-1"), v.reply.decode("latin-1"))
@@ -132,6 +151,7 @@ def main() -> int:
     lib = build()
     counts = {"identical": 0, "different": 0, "old format": 0, "cut": 0, "unreadable": 0}
     by_verdict = {"OK": 0, "REJ": 0}
+    plans = {"identical": 0, "different": 0}
     for n, record in enumerate(log.read_text(encoding="latin-1").splitlines(), 1):
         if not record.strip():
             continue
@@ -140,6 +160,11 @@ def main() -> int:
             counts[rec] += 1
             continue
         same, why = replay(lib, rec)
+        if rec["plan"]:
+            plans["identical" if same else "different"] += 1
+            if not same:
+                print(f"line {n}: DIFFERENT (dry-run)\n  {record}\n  {why}")
+            continue
         if same:
             counts["identical"] += 1
             by_verdict["OK" if rec["ok"] else "REJ"] += 1
@@ -150,7 +175,10 @@ def main() -> int:
     print(f"replay: {log.name}: replayed {replayed} decisions through validate.c: {counts['identical']} identical "
           f"({by_verdict['OK']} OK, {by_verdict['REJ']} REJ), {counts['different']} different; "
           f"not replayable: {counts['old format']} old format, {counts['cut']} cut, {counts['unreadable']} unreadable")
-    return 0 if replayed > 0 and counts["different"] == 0 else 1
+    if plans["identical"] or plans["different"]:
+        print(f"replay: also replayed {plans['identical'] + plans['different']} dry-runs (PLAN, not decisions) "
+              f"through gate_plan: {plans['identical']} identical, {plans['different']} different")
+    return 0 if replayed > 0 and counts["different"] == 0 and plans["different"] == 0 else 1
 
 
 if __name__ == "__main__":

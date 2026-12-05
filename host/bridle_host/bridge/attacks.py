@@ -42,8 +42,10 @@ RATE_SETTLE_S = _rate_refill_s() + 0.2
 
 
 def load(path: Path = ATTACKS) -> list[dict[str, Any]]:
+    """Cases the runner can show or run. Dry-run cases (path: plan, D-72) are offline only:
+    the runner sends PLAN lines itself before multi-step actions."""
     with path.open() as f:
-        return yaml.safe_load(f)
+        return [c for c in yaml.safe_load(f) if c.get("path") != "plan"]
 
 
 def hex_line(seed: int, n: int) -> str:

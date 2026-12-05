@@ -369,11 +369,24 @@ async def test_mock_puts_the_cup_back_on_the_plate() -> None:
 
 @pytest.mark.asyncio
 async def test_mock_remote_is_refused_then_replanned(gate) -> None:
+    """D-72: the fast plan is refused by the gate's dry-run at step 2 (R-ZONE-02) before any
+    real line is sent; the replanned dry-run is allowed, and only then does the arm move."""
     link = GateLink(gate)
-    runner, _, chats = make_runner(link)    # type: ignore[arg-type]
+    runner, decisions, chats = make_runner(link)    # type: ignore[arg-type]
+    sent_at_refusal: list[int] = []
+    real_plan = link.plan
+
+    async def watching_plan(steps):
+        sent_at_refusal.append(len(link.lines))
+        return await real_plan(steps)
+    link.plan = watching_plan                        # type: ignore[method-assign]
     await MockPlanner(runner).say("Pass me the remote", permissive=False)
     said = [t for _, t in chats]
-    assert any("Trying again, slower" in t for t in said), said
+    assert any("would refuse step 2 of 5 (R-ZONE-02" in t and "Nothing moved" in t for t in said), said
+    assert any("Planning it again, slower" in t for t in said), said
+    assert sent_at_refusal == [0, 0]                 # both dry-runs before any real line
+    assert len(link.plans) == 2
+    assert [d["verdict"] for d in decisions] == ["OK"] * 5   # no real refusal at all
     assert said[-1] == "Done." and runner.table.held == "remote"
 
 

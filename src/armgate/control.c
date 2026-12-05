@@ -107,6 +107,58 @@ void armgate_command(armgate_t *g, gate_path_t path, const char *line, char *rep
     armgate_trace_decision((uint32_t)reply_seq(v.reply), v.ok);
 }
 
+/* Plan dry-run rate cap: resource manager thread only, so no lock (D-72). */
+static double s_plan_tokens = ARMGATE_PLAN_RATE_CAP;
+static uint64_t s_plan_ms;
+
+static int plan_rate_ok(uint64_t now)
+{
+    if (now > s_plan_ms) {
+        s_plan_tokens += (double)(now - s_plan_ms) * ARMGATE_PLAN_RATE_PER_S / 1000.0;
+        if (s_plan_tokens > ARMGATE_PLAN_RATE_CAP) {
+            s_plan_tokens = ARMGATE_PLAN_RATE_CAP;
+        }
+        s_plan_ms = now;
+    }
+    if (s_plan_tokens < 1.0) {
+        return 0;
+    }
+    s_plan_tokens -= 1.0;
+    return 1;
+}
+
+void armgate_plan(armgate_t *g, gate_path_t path, const char *line, char *reply,
+                  size_t reply_size)
+{
+    uint64_t now = armgate_now_ms();
+    if (!plan_rate_ok(now)) {
+        (void)snprintf(reply, reply_size, "PLAN rej n=0 step=0 seq=0 rule=%s msg=\"%s\"",
+                       R_RATE_01, MSG_RATE_01);
+        return;
+    }
+    gate_state_t start;
+    uint64_t start_ms = now;
+    if (pthread_mutex_lock(&g->lock) != 0) {
+        (void)snprintf(reply, reply_size, "PLAN rej n=0 step=0 seq=0 rule=R-FMT-01 msg=\"gate busy\"");
+        return;
+    }
+    start = g->st; /* a copy: the dry-run never sees the real state again */
+    if (g->move_ms > 0u && g->frac < 1.0f) {
+        /* A move is still running: assume it arrives, and start the plan from there. */
+        for (int k = 0; k < LIM_NJOINTS; k++) {
+            start.j[k] = g->target[k];
+        }
+        uint64_t end = g->move_start_ms + g->move_ms;
+        start_ms = (end > now) ? end : now;
+    }
+    (void)pthread_mutex_unlock(&g->lock);
+
+    plan_verdict_t pv;
+    gate_plan(&start, path, line, start_ms, &pv); /* outside the lock: the tick never waits */
+    (void)snprintf(reply, reply_size, "%s", pv.reply);
+    armgate_log_plan(start_ms, &start, pv.ok, pv.rule, line, pv.reply);
+}
+
 /* R-WDG-01: an armed arm with no heartbeat for 300 ms holds and stops. */
 void armgate_tick_checks(armgate_t *g, uint64_t now_ms)
 {

@@ -803,3 +803,169 @@ void gate_check(const gate_state_t *in, gate_path_t path, const char *line,
     }
     accept(in, &c, now_ms, out, next);
 }
+
+/* ------------------------------------------------------------ plan dry-run (D-72) */
+
+/* Fill *out from a refused step's verdict (its reply starts "REJ "). */
+static void plan_rej(plan_verdict_t *out, int n, int step, const verdict_t *v)
+{
+    out->ok = 0;
+    out->n = n;
+    out->step = step;
+    (void)snprintf(out->rule, sizeof(out->rule), "%s", v->rule);
+    const char *rest = (strncmp(v->reply, "REJ ", 4) == 0) ? v->reply + 4 : v->reply;
+    (void)snprintf(out->reply, sizeof(out->reply), "PLAN rej n=%d step=%d %s", n, step, rest);
+}
+
+/* A refusal named here (the line or a step's verb), with the same reply as gate_check's. */
+static void plan_rej_fail(plan_verdict_t *out, int n, int step, uint32_t seq, const fail_t *fl)
+{
+    verdict_t v;
+    memset(&v, 0, sizeof(v));
+    reply_rej(&v, seq, fl);
+    plan_rej(out, n, step, &v);
+}
+
+int gate_is_plan(const char *line)
+{
+    if (line == NULL) {
+        return 0;
+    }
+    size_t i = 0;
+    while (line[i] == ' ' && i < PROTO_PLAN_LINE_MAX) {
+        i++;
+    }
+    if (strncmp(line + i, VERB_PLAN, 4) != 0) {
+        return 0;
+    }
+    char after = line[i + 4];
+    return after == ' ' || after == '\0' || after == '\n' || after == '\r';
+}
+
+/* The first word of a step is HB or STOP: not something a plan may contain. */
+static int plan_step_verb_bad(const char *s)
+{
+    while (*s == ' ') {
+        s++;
+    }
+    size_t vl = 0;
+    while (s[vl] != '\0' && s[vl] != ' ') {
+        vl++;
+    }
+    return (vl == 2 && strncmp(s, VERB_HB, 2) == 0) || (vl == 4 && strncmp(s, VERB_STOP, 4) == 0);
+}
+
+void gate_plan(const gate_state_t *in, gate_path_t path, const char *line, uint64_t now_ms,
+               plan_verdict_t *out)
+{
+    fail_t fl;
+    memset(out, 0, sizeof(*out));
+    memset(&fl, 0, sizeof(fl));
+    if (line == NULL) {
+        fail_set(&fl, R_FMT_01, MSG_FMT_01);
+        plan_rej_fail(out, 0, 0, 0, &fl);
+        return;
+    }
+    size_t len = 0;
+    while (len < PROTO_PLAN_LINE_MAX + 2u && line[len] != '\0') {
+        len++;
+    }
+    if (len > 0 && line[len - 1] == '\n') {
+        len--;
+        if (len > 0 && line[len - 1] == '\r') {
+            len--;
+        }
+    }
+    size_t i = 0;
+    while (i < len && line[i] == ' ') {
+        i++;
+    }
+    /* R-FMT-01 for the line: length, bytes and the verb. */
+    if (len == 0 || len > PROTO_PLAN_LINE_MAX || !is_printable_line(line, len) ||
+        len - i < 4u || strncmp(line + i, VERB_PLAN, 4) != 0 ||
+        (len - i > 4u && line[i + 4] != ' ')) {
+        fail_set(&fl, R_FMT_01, MSG_FMT_01);
+        plan_rej_fail(out, 0, 0, 0, &fl);
+        return;
+    }
+    /* R-AUTH-01: the dry-run exists on the planner path only. */
+    if (path != PATH_CMD) {
+        fail_set(&fl, R_AUTH_01, MSG_AUTH_01);
+        (void)snprintf(fl.detail, sizeof(fl.detail), "verb=%s", VERB_PLAN);
+        plan_rej_fail(out, 0, 0, 0, &fl);
+        return;
+    }
+    i += 4;
+    size_t first = i;
+    while (first < len && line[first] == ' ') {
+        first++;
+    }
+    if (first >= len) { /* no steps */
+        fail_set(&fl, R_FMT_01, MSG_FMT_01);
+        plan_rej_fail(out, 0, 0, 0, &fl);
+        return;
+    }
+    int n = 1;
+    for (size_t k = first; k < len; k++) {
+        if (line[k] == PROTO_PLAN_SEP) {
+            n++;
+        }
+    }
+    if (n > PROTO_PLAN_MAX_STEPS) {
+        fail_set(&fl, R_FMT_01, MSG_PLAN_STEPS);
+        (void)snprintf(fl.detail, sizeof(fl.detail), "steps=%d max=%d", n, PROTO_PLAN_MAX_STEPS);
+        plan_rej_fail(out, 0, 0, 0, &fl);
+        return;
+    }
+
+    gate_state_t s = *in; /* the scratch copy: the only state this function changes */
+    uint64_t t = now_ms;
+    size_t a = first;
+    for (int step = 1; step <= n; step++) {
+        size_t b = a;
+        while (b < len && line[b] != PROTO_PLAN_SEP) {
+            b++;
+        }
+        /* One byte past the line limit is enough for gate_check to refuse an over-long step. */
+        char buf[PROTO_LINE_MAX + 2];
+        size_t sl = b - a;
+        if (sl > PROTO_LINE_MAX + 1u) {
+            sl = PROTO_LINE_MAX + 1u;
+        }
+        memcpy(buf, line + a, sl);
+        buf[sl] = '\0';
+        a = b + 1u;
+
+        if (plan_step_verb_bad(buf)) {
+            fail_set(&fl, R_FMT_01, MSG_PLAN_STEP);
+            plan_rej_fail(out, n, step, scrape_seq(buf), &fl);
+            return;
+        }
+        verdict_t v;
+        gate_state_t next;
+        gate_check(&s, PATH_CMD, buf, t, &v, &next);
+        if (!v.ok) {
+            plan_rej(out, n, step, &v);
+            return;
+        }
+        if (v.action != ACT_MOVE && v.action != ACT_GRIP) { /* never expected: fail closed */
+            fail_set(&fl, R_FMT_01, MSG_PLAN_STEP);
+            plan_rej_fail(out, n, step, scrape_seq(buf), &fl);
+            return;
+        }
+        s = next;
+        if (v.action == ACT_MOVE) { /* assume the move arrives */
+            for (int k = 0; k < LIM_NJOINTS; k++) {
+                s.j[k] = v.target[k];
+            }
+            t += v.duration_ms;
+        } else {
+            s.grip = v.grip;
+        }
+    }
+    out->ok = 1;
+    out->n = n;
+    out->step = 0;
+    out->rule[0] = '\0';
+    (void)snprintf(out->reply, sizeof(out->reply), "PLAN ok n=%d", n);
+}

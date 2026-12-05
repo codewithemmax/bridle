@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from bridle_host.bridge.qnx_link import Ok
+from bridle_host.bridge.qnx_link import Ok, PlanOk
 from bridle_host.planner import scene
 from bridle_host.planner.actions import Runner
 from bridle_host.planner.mock import MockPlanner, load_cases
@@ -78,6 +78,12 @@ class FakeLink:
         self.lines: list[str] = []
         self.n = 0
         self.arm = list(scene.POSES["rest"])
+        self.plans: list[str] = []          # dry-run lines (D-72), allowed here
+
+    async def plan(self, steps: list[tuple[str, str]]):
+        line = "PLAN " + ";".join(f"{v} seq=0 {a}" for v, a in steps)
+        self.plans.append(line)
+        return line, PlanOk(line=f"PLAN ok n={len(steps)}", n=len(steps))
 
     async def command(self, verb: str, args: str = ""):
         self.n += 1

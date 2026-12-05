@@ -87,6 +87,11 @@ def test_attack_case(gate: Gate, case: dict) -> None:
         assert verdict(r)[0] == e["verdict"], r
         if "rule" in e:
             assert verdict(r)[1] == e["rule"], r
+        if e["verdict"] == "PLAN":                     # U-19 dry-run reply (D-72)
+            assert r.split()[1] == e["plan"], r
+            for key in ("n", "step"):
+                if key in e:
+                    assert field(r, key) == str(e[key]), r
 
 
 # ---------------------------------------------------------------- R-FMT-01

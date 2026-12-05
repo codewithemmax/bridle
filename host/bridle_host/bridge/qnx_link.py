@@ -10,7 +10,7 @@ import asyncio
 import re
 import time
 from dataclasses import dataclass, field
-from typing import Awaitable, Callable
+from typing import Any, Awaitable, Callable
 
 REPLY_TIMEOUT_S = 1.0
 CONNECT_TIMEOUT_S = 2.0
@@ -34,6 +34,22 @@ class Rej:
     rule: str
     msg: str
     fields: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class PlanRej(Rej):
+    """A dry-run refusal (D-72): the gate would refuse step `step` of `n` (0: the PLAN line
+    itself). Nothing was sent for real and nothing moved. rule, msg and fields are the same
+    as the real refusal of that step would carry."""
+    step: int = 0
+    n: int = 0
+
+
+@dataclass(frozen=True)
+class PlanOk:
+    """A dry-run where the gate would allow every step, in order, as things are now."""
+    line: str
+    n: int
 
 
 @dataclass(frozen=True)
@@ -63,6 +79,25 @@ def parse_reply(line: str) -> Ok | Rej:
     rule = kv.pop("rule", "-") if line.startswith("REJ ") else "-"
     kv.pop("seq", None)
     return Rej(line=line, seq=seq, rule=rule, msg=msg or line, fields=kv)
+
+
+def parse_plan_reply(line: str) -> PlanOk | PlanRej:
+    """'PLAN ok n=N' or 'PLAN rej n=N step=K seq=.. rule=.. ... msg=".."'. Anything else
+    is a refusal of the whole line (step 0), so it can never read as allowed."""
+    line = line.strip()
+    parts = line.split()
+    if len(parts) == 3 and parts[:2] == ["PLAN", "ok"] and parts[2].startswith("n="):
+        n = parts[2][2:]
+        if n.isdigit():
+            return PlanOk(line=line, n=int(n))
+    if not line.startswith("PLAN rej "):
+        return PlanRej(line=line, seq=0, rule="-", msg=f"unexpected reply to a dry-run: {line!r}")
+    base = parse_reply("REJ " + line[len("PLAN rej "):])
+    assert isinstance(base, Rej)
+    fields = dict(base.fields)
+    step, n = fields.pop("step", "0"), fields.pop("n", "0")
+    return PlanRej(line=line, seq=base.seq, rule=base.rule, msg=base.msg, fields=fields,
+                   step=int(step) if step.isdigit() else 0, n=int(n) if n.isdigit() else 0)
 
 
 def parse_state(line: str) -> dict[str, object] | None:
@@ -155,7 +190,8 @@ class AiproxyLink:
                 pass
         self._reader = self._writer = None
 
-    async def _round_trip(self, build: Callable[[], str]) -> tuple[str, Result]:
+    async def _round_trip(self, build: Callable[[], str],
+                          parse: Callable[[str], Any] = parse_reply) -> tuple[str, Any]:
         """Under the lock: connect, build the line (taking a seq), send, read one reply."""
         async with self._lock:
             if not await self._ensure():
@@ -175,7 +211,7 @@ class AiproxyLink:
             if not raw:
                 await self._close()
                 return line, Down("aiproxy closed the connection")
-            return line, parse_reply(raw.decode("latin-1"))
+            return line, parse(raw.decode("latin-1"))
 
     async def command(self, verb: str, args: str = "") -> tuple[str, Result]:
         """Send '<verb> seq=<next> <args>'. Returns the line sent and the result."""
@@ -195,6 +231,13 @@ class AiproxyLink:
                 return template.replace("{seq}", str(n))
             return re.sub(r"\bseq=\d+", f"seq={n}", template, count=1)
         return await self._round_trip(build)
+
+    async def plan(self, steps: list[tuple[str, str]]) -> tuple[str, PlanOk | PlanRej | Timeout | Down]:
+        """Dry-run (D-72): one 'PLAN <verb> seq=<n> <args>;...' line, each step with a fresh
+        seq, so the real lines sent afterwards (with newer seqs) are never stale."""
+        def build() -> str:
+            return "PLAN " + ";".join(f"{verb} seq={self.seq.take()} {args}" for verb, args in steps)
+        return await self._round_trip(build, parse_plan_reply)
 
     async def raw(self, line: str) -> tuple[str, Result]:
         """Send a line exactly as given (permissive planner, attack runner)."""

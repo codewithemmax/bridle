@@ -38,3 +38,16 @@ def test_replay_matches_validate_c_for_a_real_accept_and_a_real_refusal() -> Non
     assert isinstance(rej, dict)
     same, _ = rp.replay(lib, rej)
     assert not same            # the msg text differs from validate.c's: replay must notice
+
+
+def test_replay_runs_dry_run_records_through_gate_plan() -> None:
+    lib = rp.build()
+    line = "PLAN GRIP seq=11 f=1;GRIP seq=12 f=16"
+    want = 'PLAN rej n=2 step=2 seq=12 rule=R-GRIP-01 req=16.0 lim=15.0 msg="grip too strong for a cup"'
+    rec = rp.parse(f"1000 plan REJ R-GRIP-01 {STATE} len={len(line)} | {line} | {want}")
+    assert isinstance(rec, dict) and rec["plan"]
+    same, why = rp.replay(lib, rec)
+    assert same, why
+    bad = rp.parse(f"1000 plan OK - {STATE} len={len(line)} | {line} | PLAN ok n=2")
+    assert isinstance(bad, dict)
+    assert not rp.replay(lib, bad)[0]

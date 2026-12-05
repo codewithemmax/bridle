@@ -16,6 +16,14 @@
 #define VERB_STOP "STOP"
 #define VERB_HB "HB"
 
+/* Plan dry-run on /dev/arm/cmd (U-19, D-72): one line "PLAN <step>;<step>;...", each step
+ * a MOVE or GRIP line. Checked on a scratch copy of the gate state; nothing moves. */
+#define VERB_PLAN "PLAN"
+#define PROTO_PLAN_SEP ';'
+#define PROTO_PLAN_MAX_STEPS 12
+#define PROTO_PLAN_LINE_MAX 1600 /* bytes without the newline; each step keeps PROTO_LINE_MAX */
+#define PROTO_PLAN_REPLY_MAX 224 /* "PLAN rej n=12 step=12 " plus one REJ reply */
+
 /* Operator verbs on /dev/arm/admin. */
 #define VERB_RESUME "RESUME"
 #define VERB_ESTOP "ESTOP"

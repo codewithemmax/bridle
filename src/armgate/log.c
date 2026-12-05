@@ -1,5 +1,7 @@
 /* log.c: append-only decision log, one line per command (D-26, inputs added by D-60):
- *   <ms> <cmd|admin> <OK|REJ> <rule or -> in=<state> len=<n> | <line as sent> | <reply>
+ *   <ms> <cmd|admin|plan> <OK|REJ> <rule or -> in=<state> len=<n> | <line as sent> | <reply>
+ * plan marks a dry-run (D-72): ms and in= are the scratch start given to gate_plan(), and
+ * nothing was decided for real.
  * in= is the gate state gate_check() was given: j0,j1,j2,j3,grip,last_seq,tokens,last_ms,
  * last_hb_ms,hb_seen,mode (floats as %.9g, which round-trips a float exactly), so
  * tools/replay.py can call validate.c with the same (state, line, ms) and compare.
@@ -22,7 +24,7 @@
 #define LOG_DIR_PARENT "/data/var/log"
 #define LOG_DIR "/data/var/log/bridle"
 #define LOG_PATH LOG_DIR "/gate.log"
-#define LOG_LINE_MAX 1536
+#define LOG_LINE_MAX 2048
 /* Rotate at 4 MB, keeping one old file: with D-60 inputs and 10 heartbeats a second the log
  * grows about 7 MB an hour, and /data is a 63 MB partition. */
 #define LOG_ROTATE_BYTES (4u * 1024u * 1024u)
@@ -100,16 +102,16 @@ static size_t escape_line(const char *line, char *out, size_t size)
     return o;
 }
 
-void armgate_log_decision(uint64_t now_ms, gate_path_t path, const gate_state_t *in, int ok,
-                          const char *rule, const char *line, const char *reply)
+static void log_record(uint64_t now_ms, const char *label, const gate_state_t *in, int ok,
+                       const char *rule, const char *line, const char *reply)
 {
     if (s_fd == -1) {
         s_fail++;
         return;
     }
-    char esc[PROTO_LINE_MAX * 4 + 16];
+    static char esc[PROTO_PLAN_LINE_MAX * 4 + 16]; /* resource manager thread only */
     (void)escape_line(line, esc, sizeof(esc));
-    char buf[LOG_LINE_MAX];
+    static char buf[LOG_LINE_MAX];
     size_t line_len = strlen(line);   /* counted as escape_line does: one LF or CRLF dropped */
     if (line_len > 0 && line[line_len - 1] == '\n') {
         line_len--;
@@ -119,7 +121,7 @@ void armgate_log_decision(uint64_t now_ms, gate_path_t path, const gate_state_t 
     }
     int n = snprintf(buf, sizeof(buf),
                      "%llu %s %s %s in=%.9g,%.9g,%.9g,%.9g,%.9g,%lu,%.9g,%llu,%llu,%d,%d,%d,%d,%.9g,%.9g,%.9g,%.9g,%.9g len=%zu | %s | %s\n",
-                     (unsigned long long)now_ms, path == PATH_ADMIN ? "admin" : "cmd", ok ? "OK" : "REJ",
+                     (unsigned long long)now_ms, label, ok ? "OK" : "REJ",
                      (rule != NULL && rule[0] != '\0') ? rule : "-",
                      (double)in->j[0], (double)in->j[1], (double)in->j[2], (double)in->j[3],
                      (double)in->grip, (unsigned long)in->last_seq, (double)in->tokens,
@@ -150,4 +152,16 @@ void armgate_log_decision(uint64_t now_ms, gate_path_t path, const gate_state_t 
         }
         s_fail++;
     }
+}
+
+void armgate_log_decision(uint64_t now_ms, gate_path_t path, const gate_state_t *in, int ok,
+                          const char *rule, const char *line, const char *reply)
+{
+    log_record(now_ms, path == PATH_ADMIN ? "admin" : "cmd", in, ok, rule, line, reply);
+}
+
+void armgate_log_plan(uint64_t now_ms, const gate_state_t *in, int ok, const char *rule,
+                      const char *line, const char *reply)
+{
+    log_record(now_ms, "plan", in, ok, rule, line, reply);
 }

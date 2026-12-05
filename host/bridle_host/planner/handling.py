@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from .. import scene as objects
 from ..bridge.qnx_link import Ok, Result
-from .actions import Runner
+from .actions import Runner, plan_steps
 from .scene import FOLD, crossing_via  # noqa: F401  (re-exported for tests)
 
 
@@ -28,19 +28,19 @@ class Outcome:
 
 
 async def _steps(runner: Runner, steps: list[tuple[str, object]], source: str) -> Outcome:
+    """Fold first if the base would swing past her front (D-71), fix every duration, ask the
+    gate for a dry-run of the whole action (D-72), and only then send the lines for real.
+    A dry-run refusal comes back as the first result with nothing done."""
+    start = runner.current_joints()
     first_move = next(arg for kind, arg in steps if kind == "move")
-    via = crossing_via(runner.current_joints(), first_move)  # type: ignore[arg-type]
-    steps = [("move", j) for j in via] + steps
-    done = 0
-    for kind, arg in steps:
-        if kind == "move":
-            res = await runner.move_joints(arg, source)  # type: ignore[arg-type]
-        else:
-            res = await runner.grip(float(arg), source)  # type: ignore[arg-type]
-        if not isinstance(res, Ok):
-            return Outcome(res, done, len(steps))
-        done += 1
-    return Outcome(None, done, len(steps))
+    via = crossing_via(start, first_move)  # type: ignore[arg-type]
+    items = [("move", j, None) for j in via] + [(kind, arg, None) for kind, arg in steps]
+    plan = plan_steps(start, items)
+    refused = await runner.check_plan(plan, source)
+    if refused is not None:
+        return Outcome(refused, 0, len(plan))
+    first, done, _last = await runner.run_steps(plan, source)
+    return Outcome(first, done, len(plan))
 
 
 async def move_to_object(runner: Runner, object_id: str, source: str,

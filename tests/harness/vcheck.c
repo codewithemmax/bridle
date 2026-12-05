@@ -9,6 +9,10 @@
  *   @fk a,b,c,d     print "FK x y z dhead"
  *   @dump           print the gate state
  *   @last           print the last verdict's details
+ *   @arrive         the last accepted MOVE arrives (joints = its target), or GRIP applies
+ *
+ * A line whose verb is PLAN goes to gate_plan (as armgate does). The state is compared
+ * byte for byte before and after; a change prints "ERR plan changed the state".
  */
 #define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
@@ -130,6 +134,40 @@ static void send_line(const char *line)
     printf("%s\n", g_last.reply);
 }
 
+static void send_plan(const char *line)
+{
+    gate_state_t before;
+    plan_verdict_t pv;
+    memcpy(&before, &g_st, sizeof(before));
+    gate_plan(&g_st, g_path, line, g_now, &pv);
+    if (memcmp(&before, &g_st, sizeof(before)) != 0) {
+        printf("ERR plan changed the state\n");
+        return;
+    }
+    printf("%s\n", pv.reply);
+}
+
+static void do_arrive(void)
+{
+    if (g_last.ok && g_last.action == ACT_MOVE) {
+        for (int k = 0; k < LIM_NJOINTS; k++) {
+            g_st.j[k] = g_last.target[k];
+        }
+    } else if (g_last.ok && g_last.action == ACT_GRIP) {
+        g_st.grip = g_last.grip;
+    }
+    printf("ACK\n");
+}
+
+static void send_any(const char *line)
+{
+    if (gate_is_plan(line)) {
+        send_plan(line);
+    } else {
+        send_line(line);
+    }
+}
+
 static void do_hex(const char *hex)
 {
     char raw[BUF_MAX];
@@ -149,7 +187,7 @@ static void do_hex(const char *hex)
         hex += 2;
     }
     raw[n] = '\0';
-    send_line(raw);
+    send_any(raw);
 }
 
 int main(void)
@@ -185,8 +223,10 @@ int main(void)
             do_dump();
         } else if (strcmp(buf, "@last") == 0) {
             do_last();
+        } else if (strcmp(buf, "@arrive") == 0) {
+            do_arrive();
         } else {
-            send_line(buf);
+            send_any(buf);
         }
     }
     return 0;

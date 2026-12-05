@@ -152,3 +152,10 @@ Lanes once U-03 works: C lane (U-04, U-05, U-12), host lane (U-06, U-07), web la
 - Files: scene/objects.yaml, tools/gen_web_data.py, host/bridle_host/scene.py, host/bridle_host/generated/, host/bridle_host/planner/table.py, handling.py, tools.py, prompts.py, claude.py, mock.py, skills.py, actions.py, scene.py, ik.py, bridge/ws.py, bridge/attacks.py, tests/attacks.yaml (J02 scene, G04), host/tests/test_objects.py, web/src/console/objects.ts, Scene.ts, ArmView3D.ts, store.ts, web/test/objects.test.ts
 - Done when: scripts/test.sh passes; with PLANNER=mock "bring me the spoon" and "pass me the remote" run end to end on the live VM, and the remote's fast approach is refused and replanned; with PLANNER=claude Claude names objects from the table list; the browser draws the objects and the held one follows the gripper
 - Gates: G1, G2, G5, G6, G7
+
+### U-19 Plan dry-run (upgrade 3)
+- Tasks: T-8.5
+- Files: src/common/validate.c, validate.h, proto.h, rules.h; src/armgate/resmgr.c, control.c, log.c, armgate.h; src/aiproxy/main.c; tests/harness/vcheck.c, tests/attacks.yaml (P01-P11), tests/test_plan.py; fuzz/fuzz_validate.c, fuzz/seeds; tools/replay.py; host/bridle_host/bridge/qnx_link.py, planner/actions.py, handling.py, skills.py, mock.py, replan.py, claude.py, prompts.py, tools.py; host/tests/test_dryrun.py
+- Inputs: D-72
+- Done when: scripts/test.sh passes; scripts/fuzz.sh 600 shows 0 crashes; live with PLANNER=mock "pass me the remote" is refused by the dry-run before the arm moves and replanned; one live plan where the dry-run ALLOW and the real run agree; slay armgate during dry-runs and the arm holds
+- Gates: G1 to G4, G6, G10, G11

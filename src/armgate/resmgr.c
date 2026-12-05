@@ -16,7 +16,9 @@ struct gate_ocb;
 #include "users.h"
 
 #define OCB_POOL 16
-#define WRITE_MAX (PROTO_LINE_MAX + 2) /* line, optional CR, LF */
+/* line, optional CR, LF. A PLAN line (D-72) may be longer than a command line; every other
+ * line is still refused by validate.c past PROTO_LINE_MAX. */
+#define WRITE_MAX (PROTO_PLAN_LINE_MAX + 2)
 
 typedef struct gate_ocb {
     iofunc_ocb_t hdr; /* must be first */
@@ -100,8 +102,12 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, gate_ocb_t *ocb)
             line[i] = '\x01'; /* a NUL byte is a format error, not an end (D-28) */
         }
     }
-    armgate_command(s_gate, dev == DEV_ADMIN ? PATH_ADMIN : PATH_CMD, line, ocb->buf,
-                    sizeof(ocb->buf) - 1u);
+    gate_path_t path = (dev == DEV_ADMIN) ? PATH_ADMIN : PATH_CMD;
+    if (gate_is_plan(line)) { /* dry-run: on the admin path it is refused by R-AUTH-01 */
+        armgate_plan(s_gate, path, line, ocb->buf, sizeof(ocb->buf) - 1u);
+    } else {
+        armgate_command(s_gate, path, line, ocb->buf, sizeof(ocb->buf) - 1u);
+    }
     ocb->len = strlen(ocb->buf);
     ocb->buf[ocb->len++] = '\n';
     ocb->hdr.offset = 0; /* the next read returns this reply */

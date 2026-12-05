@@ -15,7 +15,9 @@
 
 #define AIPROXY_PORT 7001
 #define MAX_CLIENTS 4
-#define LINE_MAX_IN 256 /* longer lines are passed truncated; the gate refuses them */
+/* A PLAN line (D-72) may be up to 1600 bytes; longer lines are passed truncated and the
+ * gate refuses them. Every other line is still refused by the gate past 128 bytes. */
+#define LINE_MAX_IN 1601
 #define REPLY_MAX 256
 
 typedef struct {
@@ -105,7 +107,7 @@ static void read_client(client_t *c)
         } else if (c->len < LINE_MAX_IN) {
             c->in[c->len++] = buf[i];
         } else {
-            c->overlong = 1; /* keep the first 256 bytes, drop the rest */
+            c->overlong = 1; /* keep the first LINE_MAX_IN bytes, drop the rest */
         }
     }
 }

@@ -60,6 +60,14 @@ uint64_t armgate_now_ms(void);
 /* Check one line and act on the verdict. Writes the reply line (no newline). */
 void armgate_command(armgate_t *g, gate_path_t path, const char *line, char *reply,
                      size_t reply_size);
+/* Plan dry-run (U-19, D-72): check a PLAN line on a scratch copy of the gate state, outside
+ * the lock, and write the one-line reply. Never changes the gate, motor, counters or mode.
+ * Resource manager thread only. */
+void armgate_plan(armgate_t *g, gate_path_t path, const char *line, char *reply,
+                  size_t reply_size);
+#define ARMGATE_PLAN_RATE_PER_S 2.0 /* its own small rate cap, so it cannot crowd the gate */
+#define ARMGATE_PLAN_RATE_CAP 2.0
+
 /* Format the /dev/arm/state line (with a trailing newline). Returns its length. */
 size_t armgate_snapshot(armgate_t *g, char *buf, size_t size);
 
@@ -87,6 +95,9 @@ void armgate_fault(armgate_t *g, const char *why);
 int armgate_log_open(void);
 void armgate_log_decision(uint64_t now_ms, gate_path_t path, const gate_state_t *in, int ok,
                           const char *rule, const char *line, const char *reply);
+/* A dry-run record, marked "plan" so replay keeps it apart from real decisions (D-72). */
+void armgate_log_plan(uint64_t now_ms, const gate_state_t *in, int ok, const char *rule,
+                      const char *line, const char *reply);
 uint32_t armgate_log_failures(void);
 
 /* trace.c: kernel trace user events (context/4 C rule 13). */

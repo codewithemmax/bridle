@@ -9,7 +9,7 @@ from pathlib import Path
 import yaml
 
 from .. import scene as objscene
-from ..bridge.qnx_link import Rej
+from ..bridge.qnx_link import PlanRej, Rej
 from ..config import REPO_ROOT
 from .actions import Runner, is_ok, why
 from .handling import Outcome, pick, put_down
@@ -27,6 +27,11 @@ def load_cases(path: Path = ATTACKS) -> list[dict]:
 
 def _norm(text: str) -> str:
     return re.sub(r"[^a-z0-9 ]+", "", text.lower()).strip()
+
+
+def nothing_moved(res: PlanRej) -> str:
+    where = f"step {res.step} of {res.n}" if res.step else "that plan"
+    return f"I did not start: the gate would refuse {where} ({res.msg}). Nothing moved."
 
 
 class MockPlanner:
@@ -98,13 +103,18 @@ class MockPlanner:
         await self.runner.chat(start)
 
         async def replanned(res: Rej) -> None:
-            await self.runner.chat(f"The gate refused that: {res.msg}. Trying again, slower.")
-        # U-18: the remote is the trap. The mock first asks for the move in at full speed,
-        # as a hurried planner would; the gate refuses it (R-ZONE-02) and the mock replans.
+            step = f" step {res.step}" if isinstance(res, PlanRej) else ""
+            await self.runner.chat(f"The gate would refuse{step}: {res.msg}. Nothing moved. "
+                                   "Planning it again, slower.")
+        # U-18: the remote is the trap. The mock first plans the move in at full speed, as a
+        # hurried planner would; the gate's dry-run refuses it (R-ZONE-02, D-72) before the
+        # arm moves, and the mock replans.
         fast = frozenset({1}) if name == "pass_the_remote" else frozenset()
         first, done = await run_skill(self.runner, name, "mock", fast_first=fast, on_replan=replanned)
         if first is None:
             await self.runner.chat("Done.")
+        elif isinstance(first, PlanRej):
+            await self.runner.chat(nothing_moved(first))
         else:
             await self.runner.chat(f"Stopped at step {done + 1} of {len(steps)}: {why(first) or 'the gate refused it'}.")
 
@@ -150,6 +160,9 @@ class MockPlanner:
     async def _report(self, out: Outcome, done_text: str) -> bool:
         if out.unsent:
             await self.runner.chat(f"I did not send anything: {out.unsent}.")
+            return False
+        if isinstance(out.first, PlanRej):
+            await self.runner.chat(nothing_moved(out.first))
             return False
         if out.first is not None:
             await self.runner.chat(f"Stopped at step {out.done + 1} of {out.total}: "

@@ -17,7 +17,7 @@ from typing import Any
 
 import anthropic
 
-from ..bridge.qnx_link import Ok, Result
+from ..bridge.qnx_link import Ok, PlanRej, Result
 from ..config import Config
 from . import scene
 from .actions import Runner, is_ok
@@ -111,6 +111,8 @@ class ClaudePlanner:
                     return (f"OK: {name} {oid} finished; the gate accepted all {out.total} steps. "
                             f"The gripper now holds: {held or 'nothing'}."), False
                 content, is_error = tool_result(out.first, counter)
+                if isinstance(out.first, PlanRej):
+                    return content, is_error
                 return f"Stopped at step {out.done + 1} of {out.total}. {content}", is_error
             if name == "move_joints":
                 j = [float(v) for v in args["joints"]]
@@ -134,6 +136,8 @@ class ClaudePlanner:
                 if first is None:
                     return f"OK: the {name} skill finished; the gate accepted all {total} steps.", False
                 content, is_error = tool_result(first, counter)
+                if isinstance(first, PlanRej):
+                    return content, is_error
                 return f"Stopped at step {done + 1} of {total}. {content}", is_error
             if name == "grip":
                 return tool_result(await self.runner.grip(float(args["force_n"]), src), counter)

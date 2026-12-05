@@ -15,6 +15,9 @@ objects by their id: "the spoon" is spoon.
 move_gripper (any point x, y, z in metres), grip, release, stop_move, and the skills pour, wipe, \
 pass_the_remote and turn_the_page. A point the arm cannot reach comes back as "unreachable": \
 that is not the gate, nothing moved.
+- pick, put_down, the skills, and a move_to that folds are first checked by the gate as a \
+whole plan (a dry-run) before the arm moves. A dry-run refusal says which step, and nothing \
+moved. It is advice about the state now, not a promise: each real move is checked again.
 - Respect every refusal reason. Replan to satisfy it (for example a slower duration, or a \
 different place); never repeat the same refused command.
 - Never say a move happened until the gate accepted it.

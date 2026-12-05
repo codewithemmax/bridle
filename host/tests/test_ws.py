@@ -8,7 +8,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from bridle_host.app import create_app
-from bridle_host.bridge.qnx_link import Ok
+from bridle_host.bridge.qnx_link import Ok, PlanOk
 from bridle_host.bridge.ws import Hub
 from bridle_host.config import Config
 from bridle_host.planner import scene
@@ -30,6 +30,9 @@ class FakeLink:
 
     async def raw(self, line: str):
         return await self._ok(line)
+
+    async def plan(self, steps: list[tuple[str, str]]):
+        return "PLAN", PlanOk(line=f"PLAN ok n={len(steps)}", n=len(steps))
 
     async def _ok(self, line: str):
         self.lines.append(line)

@@ -16,8 +16,8 @@ from typing import Awaitable, Callable
 
 from .. import scene as objects
 from . import ik, scene
-from .actions import Runner
-from ..bridge.qnx_link import Ok, Rej, Result
+from .actions import Runner, plan_steps
+from ..bridge.qnx_link import Ok, PlanRej, Rej, Result
 
 
 @dataclass(frozen=True)
@@ -114,38 +114,46 @@ def full_speed_ms(start: scene.Joints, target: scene.Joints) -> int:
 async def run_skill(runner: Runner, name: str, source: str, fast_first: frozenset[int] = frozenset(),
                     on_replan: ReplanCb | None = None) -> tuple[Result | None, int]:
     """Run a skill's waypoints in order. Returns (the first non-OK result, or None if every
-    step was accepted and finished, number of steps accepted).
+    step was accepted and finished, number of waypoints accepted).
 
-    fast_first: step indexes first asked at full speed (the mock's remote trap). If the gate
-    refuses one with R-ZONE-02 (too fast near her), the step is planned again once at the
-    normal duration, after on_replan is told."""
-    _, steps = SKILLS[name]
+    D-72: the whole skill is dry-run first, with every duration fixed; if the gate would
+    refuse a step, nothing is sent for real and that refusal (a PlanRej) is returned.
+
+    fast_first: waypoint indexes first asked at full speed (the mock's remote trap). If the
+    dry-run refuses one with R-ZONE-02 (too fast near her), on_replan is told and the skill
+    is planned again once at normal durations, before the arm has moved."""
+    _, waypoints = SKILLS[name]
     runner.table.set_target(SKILL_TARGET.get(name))
+    start = runner.current_joints()
     # A skill that grips something first lets go of what the gripper holds (she has taken
     # it at the hand-off). The release is a GRIP line like any other: the gate decides.
-    if runner.table.held is not None and any(w.kind == "grip" and w.force_n > 0 for w in steps):
-        res = await runner.release(source)
-        if not isinstance(res, Ok):
-            return res, 0
-    done = 0
-    for i, wp in enumerate(steps):
-        if wp.kind == "move":
-            assert wp.joints is not None
-            if i in fast_first:
-                res = await runner.move_joints(wp.joints, source,
-                                               t_ms=full_speed_ms(runner.current_joints(), wp.joints))
-                if isinstance(res, Rej) and res.rule == "R-ZONE-02":
-                    if on_replan is not None:
-                        await on_replan(res)
-                    res = await runner.move_joints(wp.joints, source)
+    pre: list[tuple[str, object, int | None]] = []
+    if runner.table.held is not None and any(w.kind == "grip" and w.force_n > 0 for w in waypoints):
+        pre = [("grip", 0.0, None)]
+
+    def items(fast: frozenset[int]) -> list[tuple[str, object, int | None]]:
+        out: list[tuple[str, object, int | None]] = list(pre)
+        prev = start
+        for i, wp in enumerate(waypoints):
+            if wp.kind == "move":
+                assert wp.joints is not None
+                out.append(("move", wp.joints, full_speed_ms(prev, wp.joints) if i in fast else None))
+                prev = wp.joints
             else:
-                res = await runner.move_joints(wp.joints, source)
-        else:
-            res = await runner.grip(wp.force_n, source)
-        if not isinstance(res, Ok):
-            return res, done
-        done += 1
-    return None, done
+                out.append(("grip", wp.force_n, None))
+        return out
+
+    plan = plan_steps(start, items(fast_first))
+    refused = await runner.check_plan(plan, source)
+    if fast_first and isinstance(refused, PlanRej) and refused.rule == "R-ZONE-02":
+        if on_replan is not None:
+            await on_replan(refused)
+        plan = plan_steps(start, items(frozenset()))
+        refused = await runner.check_plan(plan, source)
+    if refused is not None:
+        return refused, 0
+    first, done, _last = await runner.run_steps(plan, source)
+    return first, max(0, done - len(pre))
 
 
 async def move_gripper(runner: Runner, x: float, y: float, z: float, t_ms: int | None,

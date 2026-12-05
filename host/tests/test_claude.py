@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from bridle_host.bridge.qnx_link import parse_reply
+from bridle_host.bridge.qnx_link import parse_plan_reply, parse_reply
 from bridle_host.config import Config
 from bridle_host.planner import scene
 from bridle_host.planner.actions import Runner
@@ -34,6 +34,20 @@ class GateLink:
         self.arm = list(scene.POSES["rest"])
         self.seq = 100
         self.lines: list[str] = []
+        self.plans: list[str] = []          # dry-run lines (D-72): never moved the arm
+
+    async def plan(self, steps: list[tuple[str, str]]):
+        """Dry-run through the real gate_plan, from the arm as it is now."""
+        first = self.seq
+        parts = []
+        for verb, args in steps:
+            self.seq += 1
+            parts.append(f"{verb} seq={self.seq} {args}")
+        line = "PLAN " + ";".join(parts)
+        self.plans.append(line)
+        j = ",".join(str(v) for v in self.arm)
+        reply = self.gate.run([f"@state j={j} seq={first} tokens=5 ms=0 hb=0 mode=ARMED", line])[1]
+        return line, parse_plan_reply(reply)
 
     async def command(self, verb: str, args: str = ""):
         self.seq += 1

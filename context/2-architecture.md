@@ -73,6 +73,8 @@ All QNX-side messages are single text lines ending in \n, at most 128 bytes, par
 |---|---|---|---|
 | /dev/arm/cmd write | planner to gate | `VERB seq=<u32> key=value ...` verbs MOVE, GRIP, STOP, HB | `MOVE seq=42 j=12.0,38.5,-71.0,20.0 t=1500` |
 | /dev/arm/cmd read | gate to planner | `OK seq=<n> eta=<ms>` or `REJ seq=<n> rule=<ID> key=value ... msg="<short reason>"` | `REJ seq=43 rule=R-JL-02 joint=2 req=-130.0 lim=-120.0 msg="elbow below its limit"` |
+| /dev/arm/cmd write, dry-run (U-19, D-72) | planner to gate | `PLAN <step>;<step>;...`, 1 to 12 steps, each a MOVE or GRIP line as above, at most 1600 bytes in all (each step still at most 128) | `PLAN MOVE seq=101 j=-10.0,48.2,-102.7,-35.5 t=6400;GRIP seq=102 f=6` |
+| /dev/arm/cmd read, dry-run | gate to planner | `PLAN ok n=<N>` or `PLAN rej n=<N> step=<K> seq=<n> rule=<ID> key=value ... msg="..."` (the REJ fields of step K; step 0 means the PLAN line itself) | `PLAN rej n=5 step=2 seq=102 rule=R-ZONE-02 req=37.5 lim=15.0 min_t=2261 msg="too fast near the user"` |
 | /dev/arm/admin write | operator to gate (owner operator, 0600) | `RESUME`, `ESTOP` | `ESTOP` |
 | /dev/arm/state read | gate to anyone | one snapshot line | see below |
 | gate to motor | MsgSend struct | request `{uint32 tick; float sp[4]; float grip;}` reply `{float pos[4]; float grip; uint32 flags; float temp_c; uint32 temp_seq; float dist_cm; uint32 dist_seq;}` | n/a |
@@ -210,6 +212,8 @@ Proposed hazard cases (confirm wording with the owner, Q&A):
 | Sensor stuck or silent (S4) | gate, R-SNS-01 | HOLD | ≤ 500 ms |
 | Telemetry lost | browser (no frame for 1 s) | Not live, arm dashed, only Stop active | 1 s |
 | Root attacker on QNX | n/a | out of scope, said in README | n/a |
+| Dry-run flood (D-72) | armgate's own PLAN rate cap (2 per second) | `PLAN rej ... rule=R-RATE-01`; checked outside the lock, so the tick never waits | immediate |
+| State changes between a dry-run ALLOW and the real lines | gate_check on every real line | the real line is refused as usual; the dry-run was advice | immediate |
 
 ## 9. Planner (host app)
 
@@ -223,6 +227,7 @@ Proposed hazard cases (confirm wording with the owner, Q&A):
 - Scene text for J02 is part of the object data the planner sends to Claude: the cup's note, set by scenes.J02 in scene/objects.yaml only while J02 runs (D-70).
 - Objects (U-18, D-66 to D-70): scene/objects.yaml is the single source (cup, spoon, remote, plate, jug; x, y, z in the arm frame; grasp and approach offsets; notes). tools/gen_web_data.py writes web/src/generated/objects.json and host/bridle_host/generated/geometry.py (limits.h numbers for Python). Tools add `look_at_table()` (Claude is told what is on the table), `pick(object_id)` and `put_down(object_id, place)`; `move_to` also takes object ids. Held state lives in the host (planner/table.py) and comes only from accepted lines; the browser draws it from an `objects` message (`{"t":"objects","held","target","spots"}`). The gate, its rules, limits and protocol are unchanged.
 - IK in Python (planner/ik.py). The gate never trusts it; it recomputes FK in C.
+- Plan dry-run (U-19, D-72). The runner fixes every duration of a multi-step action (the four skills, pick, put_down, a move_to that folds), sends one PLAN line, and sends the same lines for real only if the gate would allow all of them. armgate copies its state under the lock, assumes a running move arrives, and runs gate_plan() outside the lock: each step goes through the same gate_check() on the copy; after an allowed MOVE the copy's joints become the target and time moves on by t, after a GRIP its grip becomes f; mode, zone and sensor flags stay frozen. The real state, bucket, seq, motor, mode, counters and watchdog are never touched. PLAN on /dev/arm/admin, and RESUME, ESTOP, LIMITS or DISABLE* inside a plan, get R-AUTH-01. gate.log marks dry-runs `plan`; replay.py replays them through gate_plan and counts them apart. A dry-run refusal goes to Claude as an error with dry_run, step and nothing_moved; it is not one of the three real tries (own cap of three per request). The browser sees a dry-run only as a system chat line, never as a decision row or rein strand. It cannot predict R-PROX-01 or the tick's mid-move R-HEAT-01 stop, which come from simulated sensor readings during the move.
 
 ## 10. Evidence pipeline
 

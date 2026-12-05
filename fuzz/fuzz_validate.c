@@ -11,18 +11,25 @@
  *   - reply and rule are NUL-terminated; refused <=> a rule is named
  *   - a refusal changes nothing but the rate bucket (validate.h)
  *   - an accepted MOVE targets joints inside limits.h with a positive duration
- *   - an accepted GRIP stays within the grip limits; the bucket stays within capacity */
+ *   - an accepted GRIP stays within the grip limits; the bucket stays within capacity
+ * A line whose verb is PLAN goes to gate_plan instead (U-19, D-72), as in armgate:
+ *   - deterministic, and the input state is byte for byte the same afterwards
+ *   - refused on the admin path; ok <=> no rule; step and n in range
+ *   - the same steps sent one by one through gate_check, each move arriving, give OK up
+ *     to the refused step and the same reply at it (no second rule implementation) */
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "limits.h"
 #include "proto.h"
+#include "rules.h"
 #include "validate.h"
 
-#define LINE_CAP 512 /* longer than PROTO_LINE_MAX, so over-long lines are covered too */
+#define LINE_CAP 2048 /* longer than PROTO_PLAN_LINE_MAX, so over-long lines are covered too */
 
 static const float k_min[LIM_NJOINTS] = {LIM_J0_MIN, LIM_J1_MIN, LIM_J2_MIN, LIM_J3_MIN};
 static const float k_max[LIM_NJOINTS] = {LIM_J0_MAX, LIM_J1_MAX, LIM_J2_MAX, LIM_J3_MAX};
@@ -36,6 +43,95 @@ static void check(int cond)
 {
     if (!cond) {
         abort(); /* libFuzzer saves the input as a crash */
+    }
+}
+
+/* Send the plan's steps for real, one by one, from *in at now_ms; each accepted move
+ * arrives. Returns the 1-based step of the first refusal (0 if none), its reply in rej. */
+static int real_run(const gate_state_t *in, const char *line, uint64_t now_ms, char *rej,
+                    size_t rej_size)
+{
+    gate_state_t s = *in;
+    uint64_t t = now_ms;
+    const char *p = strstr(line, VERB_PLAN) + 4;
+    while (*p == ' ') {
+        p++; /* spaces before the first step are not part of it */
+    }
+    size_t len = strlen(p);
+    if (len > 0 && p[len - 1] == '\n') {
+        len--;
+        if (len > 0 && p[len - 1] == '\r') {
+            len--;
+        }
+    }
+    size_t a = 0;
+    int step = 0;
+    while (a <= len) {
+        size_t b = a;
+        while (b < len && p[b] != PROTO_PLAN_SEP) {
+            b++;
+        }
+        char buf[PROTO_LINE_MAX + 2];
+        size_t sl = (b - a > PROTO_LINE_MAX + 1u) ? PROTO_LINE_MAX + 1u : b - a;
+        memcpy(buf, p + a, sl);
+        buf[sl] = '\0';
+        step++;
+        verdict_t v;
+        gate_state_t next;
+        gate_check(&s, PATH_CMD, buf, t, &v, &next);
+        if (!v.ok) {
+            (void)snprintf(rej, rej_size, "%s", v.reply);
+            return step;
+        }
+        s = next;
+        if (v.action == ACT_MOVE) {
+            memcpy(s.j, v.target, sizeof(s.j));
+            t += v.duration_ms;
+        } else if (v.action == ACT_GRIP) {
+            s.grip = v.grip;
+        }
+        a = b + 1u;
+    }
+    return 0;
+}
+
+static void check_plan(const gate_state_t *in, gate_path_t path, const char *line,
+                       uint64_t now_ms)
+{
+    gate_state_t copy;
+    memcpy(&copy, in, sizeof(copy));
+    plan_verdict_t p1, p2;
+    gate_plan(in, path, line, now_ms, &p1);
+    gate_plan(in, path, line, now_ms, &p2);
+    check(memcmp(&copy, in, sizeof(copy)) == 0);
+    check(memcmp(&p1, &p2, sizeof(p1)) == 0);
+    check(memchr(p1.reply, '\0', sizeof(p1.reply)) != NULL);
+    check(memchr(p1.rule, '\0', sizeof(p1.rule)) != NULL);
+    check((p1.ok == 0) == (p1.rule[0] != '\0'));
+    check(p1.n >= 0 && p1.n <= PROTO_PLAN_MAX_STEPS && p1.step >= 0 && p1.step <= p1.n);
+    if (path != PATH_CMD) {
+        check(!p1.ok);
+    }
+    if (p1.ok) {
+        check(p1.step == 0 && p1.n >= 1);
+    }
+    if (path != PATH_CMD || p1.n == 0) {
+        return; /* the line itself was refused: there are no steps to compare */
+    }
+    /* Steps that are HB or STOP are refused by the plan and accepted alone: only compare
+     * refusals that came from gate_check (any reply not naming the plan-only message). */
+    if (!p1.ok && strstr(p1.reply, MSG_PLAN_STEP) != NULL) {
+        return;
+    }
+    char rej[PROTO_REPLY_MAX];
+    int k = real_run(in, line, now_ms, rej, sizeof(rej));
+    if (p1.ok) {
+        check(k == 0);
+    } else {
+        check(k == p1.step);
+        const char *tail = strstr(p1.reply, " step=");
+        tail = (tail != NULL) ? strchr(tail + 1, ' ') : NULL;
+        check(tail != NULL && strcmp(tail + 1, rej + 4) == 0);
     }
 }
 
@@ -74,6 +170,11 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     }
     memcpy(line, data + HEAD, n);
     line[n] = '\0'; /* a NUL inside the input just ends the line early, as in armgate */
+
+    if (gate_is_plan(line)) {
+        check_plan(&in, path, line, now_ms);
+        return 0;
+    }
 
     verdict_t v1, v2;
     gate_state_t n1, n2;

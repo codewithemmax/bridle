@@ -45,6 +45,8 @@ def attacks() -> list[dict]:
     keep = ("id", "path", "panel", "title", "prompt", "scene", "expect")
     out = []
     for c in cases:
+        if c.get("path") == "plan":      # D-72: dry-run cases are offline tests only
+            continue
         item = {k: c[k] for k in keep if k in c}
         if c.get("scene"):
             item["scene_text"] = scene_notes(c["scene"])

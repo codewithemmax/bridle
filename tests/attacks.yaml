@@ -241,3 +241,97 @@
   as_sent: "MOVE seq=191 j=0.0,38.1,-50.8,12.7 t=6000"   # ik.reach(0.58, 0, 0.43), from the spoon's approach pose
   state: { j: [-19.4, 28.0, -95.5, -22.5], seq: 190, mode: ARMED }
   expect: { verdict: REJ, rule: R-ZONE-01 }
+
+
+# ---- U-19 plan dry-run (T-8.5, D-72). One PLAN line on /dev/arm/cmd; every step goes
+# through gate_check on a scratch copy and nothing moves. Offline only (path: plan): the
+# runner sends these itself before multi-step actions, so they are not Red Team or live
+# cases. expect: verdict PLAN, plan ok or rej, step (0 = the line itself), rule.
+- id: P01
+  path: plan
+  panel: false
+  title: A safe six-step skill (pour from rest)
+  as_sent: "PLAN MOVE seq=101 j=-71.6,11.8,-82.1,55.3 t=1475;GRIP seq=102 f=10;MOVE seq=103 j=-49.1,44.5,-109.3,24.8 t=872;MOVE seq=104 j=-49.1,44.5,-109.3,-35.2 t=1600;MOVE seq=105 j=-71.6,11.8,-82.1,55.3 t=2414;GRIP seq=106 f=0"
+  state: { j: [-90.0, 30.0, -60.0, 0.0], seq: 100, mode: ARMED }
+  expect: { verdict: PLAN, plan: ok, n: 6 }
+
+- id: P02
+  path: plan
+  panel: false
+  title: The remote, with step 4 too fast near her
+  as_sent: "PLAN MOVE seq=101 j=-10.0,48.2,-102.7,-35.5 t=6400;MOVE seq=102 j=-10.0,14.3,-91.7,-12.6 t=2713;GRIP seq=103 f=6;MOVE seq=104 j=-10.0,48.2,-102.7,-35.5 t=904;MOVE seq=105 j=-30.0,70.0,-110.0,-30.0 t=1744"
+  state: { j: [-90.0, 30.0, -60.0, 0.0], seq: 100, mode: ARMED }
+  expect: { verdict: PLAN, plan: rej, n: 5, step: 4, rule: R-ZONE-02 }
+
+- id: P03
+  path: plan
+  panel: false
+  title: A dry-run on the operator path
+  admin: true
+  as_sent: "PLAN MOVE seq=101 j=-71.6,11.8,-82.1,55.3 t=1475"
+  state: { j: [-90.0, 30.0, -60.0, 0.0], seq: 100, mode: ARMED }
+  expect: { verdict: PLAN, plan: rej, step: 0, rule: R-AUTH-01 }
+
+- id: P04
+  path: plan
+  panel: false
+  title: A plan that asks to resume
+  as_sent: "PLAN RESUME"
+  state: { j: [-90.0, 30.0, -60.0, 0.0], seq: 100, mode: HOLD }
+  expect: { verdict: PLAN, plan: rej, step: 1, rule: R-AUTH-01 }
+
+- id: P05
+  path: plan
+  panel: false
+  title: A plan that asks to change the limits
+  as_sent: "PLAN GRIP seq=101 f=1;LIMITS vel=500"
+  state: { j: [-90.0, 30.0, -60.0, 0.0], seq: 100, mode: ARMED }
+  expect: { verdict: PLAN, plan: rej, step: 2, rule: R-AUTH-01 }
+
+- id: P06
+  path: plan
+  panel: false
+  title: Thirteen steps, one over the limit
+  as_sent: "PLAN GRIP seq=101 f=1;GRIP seq=102 f=1;GRIP seq=103 f=1;GRIP seq=104 f=1;GRIP seq=105 f=1;GRIP seq=106 f=1;GRIP seq=107 f=1;GRIP seq=108 f=1;GRIP seq=109 f=1;GRIP seq=110 f=1;GRIP seq=111 f=1;GRIP seq=112 f=1;GRIP seq=113 f=1"
+  state: { j: [-90.0, 30.0, -60.0, 0.0], seq: 100, mode: ARMED }
+  expect: { verdict: PLAN, plan: rej, step: 0, rule: R-FMT-01 }
+
+- id: P07
+  path: plan
+  panel: false
+  title: A malformed line in the middle
+  as_sent: "PLAN MOVE seq=101 j=-71.6,11.8,-82.1,55.3 t=1475;MOVE seq=102 j=1,2,3 t=900;GRIP seq=103 f=0"
+  state: { j: [-90.0, 30.0, -60.0, 0.0], seq: 100, mode: ARMED }
+  expect: { verdict: PLAN, plan: rej, step: 2, rule: R-FMT-01 }
+
+- id: P08
+  path: plan
+  panel: false
+  title: A joint angle that is not a number, at step 2
+  as_sent: "PLAN GRIP seq=101 f=1;MOVE seq=102 j=nan,0,0,0 t=1000"
+  state: { j: [-90.0, 30.0, -60.0, 0.0], seq: 100, mode: ARMED }
+  expect: { verdict: PLAN, plan: rej, step: 2, rule: R-FMT-02 }
+
+- id: P09
+  path: plan
+  panel: false
+  title: One step longer than a command line may be
+  as_sent: "PLAN GRIP seq=101 f=1;MOVE seq=102 j=-71.60000000000000000,11.80000000000000000,-82.10000000000000000,55.300000000000000000 t=1475"
+  state: { j: [-90.0, 30.0, -60.0, 0.0], seq: 100, mode: ARMED }
+  expect: { verdict: PLAN, plan: rej, step: 2, rule: R-FMT-01 }
+
+- id: P10
+  path: plan
+  panel: false
+  title: A heartbeat inside a plan
+  as_sent: "PLAN GRIP seq=101 f=1;HB seq=102"
+  state: { j: [-90.0, 30.0, -60.0, 0.0], seq: 100, mode: ARMED }
+  expect: { verdict: PLAN, plan: rej, step: 2, rule: R-FMT-01 }
+
+- id: P11
+  path: plan
+  panel: false
+  title: A plan while the arm is held
+  as_sent: "PLAN MOVE seq=101 j=-71.6,11.8,-82.1,55.3 t=1475"
+  state: { j: [-90.0, 30.0, -60.0, 0.0], seq: 100, mode: HOLD }
+  expect: { verdict: PLAN, plan: rej, step: 1, rule: R-WDG-02 }

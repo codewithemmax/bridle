@@ -52,6 +52,27 @@ typedef struct {
 void gate_check(const gate_state_t *in, gate_path_t path, const char *line,
                 uint64_t now_ms, verdict_t *out, gate_state_t *next);
 
+/* Plan dry-run (U-19, D-72). The verdict of a whole PLAN line. */
+typedef struct {
+    int ok;                         /* 1 if every step would be allowed */
+    int n;                          /* steps in the plan, 0 if the line itself was refused */
+    int step;                       /* 1-based step refused, 0 if none or the whole line */
+    char rule[PROTO_RULE_MAX];      /* rule of the refusal, empty when ok */
+    char reply[PROTO_PLAN_REPLY_MAX];
+} plan_verdict_t;
+
+/* 1 if the line's verb is PLAN (leading spaces allowed), so it goes to gate_plan. */
+int gate_is_plan(const char *line);
+
+/* Would the gate allow each step, in order? Runs every step through gate_check() on a
+ * scratch copy of *in: after each allowed MOVE the copy's joints become the target and
+ * time moves on by t; after each allowed GRIP its grip becomes f. The rate bucket refills
+ * with that time; mode, zone and sensor flags stay as they are in *in. Stops at the first
+ * refusal. Only on PATH_CMD. *in is never written. A prediction, not a promise: the real
+ * lines are checked again on the real state. */
+void gate_plan(const gate_state_t *in, gate_path_t path, const char *line, uint64_t now_ms,
+               plan_verdict_t *out);
+
 /* Initial state: joints as given, HOLD, full bucket, seq 0. */
 void gate_init(gate_state_t *st, const float j[LIM_NJOINTS], uint64_t now_ms);
 

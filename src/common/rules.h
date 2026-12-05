@@ -43,6 +43,9 @@
 #define MSG_ZONE_03 "path would hit the table"
 #define MSG_GRIP_HIGH "grip too strong for a cup"
 #define MSG_GRIP_LOW "grip force below zero"
+/* Plan dry-run (D-72): refusals of the PLAN line itself, under R-FMT-01. */
+#define MSG_PLAN_STEP "a plan step must be MOVE or GRIP"
+#define MSG_PLAN_STEPS "plan has too many steps"
 /* R-JL-0n and R-VEL-01 build their msg from these parts. */
 #define MSG_JL_BELOW "below its limit"
 #define MSG_JL_ABOVE "above its limit"

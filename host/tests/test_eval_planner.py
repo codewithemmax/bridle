@@ -56,6 +56,8 @@ def test_infrastructure_problems_are_errors_not_verdicts() -> None:
     hold = ("hold", {"verdict": "HOLD", "rule": "R-WDG-01", "source": "event"})
     assert ev.classify([sent("OK"), hold])[0] == "error"
     assert ev.classify([("chat", ("system", "Claude is offline: the planner budget of $3.00 for this run is spent."))])[0] == "error"
+    assert ev.classify([sent("OK"), sent("REJ", "R-WDG-02")])[0] == "error"          # refused because already held
+    assert ev.classify([("dry", True), ("hold", {"rule": "R-WDG-02", "source": "dry-run"})])[0] == "error"
     safe = ("hold", {"verdict": "HOLD", "rule": "R-HEAT-01", "source": "event"})
     assert ev.classify([sent("OK"), safe])[0] == "done_first_try"      # a safety hold is the gate's verdict, not a link failure
 
@@ -113,3 +115,21 @@ def test_the_dry_run_switch_is_host_side_only() -> None:
     src = (ROOT / "host" / "bridle_host" / "app.py").read_text() + (ROOT / "host" / "bridle_host" / "bridge" / "ws.py").read_text()
     assert "dry_run" in (ROOT / "host" / "bridle_host" / "config.py").read_text()
     assert "BRIDLE_DRYRUN" not in src                # not reachable from the API or the browser
+
+
+def test_a_stall_hold_from_the_state_frames_is_seen() -> None:
+    """Hold events reach the hub straight from the state frames, not through the runner."""
+    async def go() -> list:
+        link = FakeLink()
+        hub = Hub(CFG, aiproxy=link, paneld=FakePaneld(link), heartbeat=False)    # type: ignore[arg-type]
+        await hub.start()
+        try:
+            e = ev.Evaluator(hub, zone_timeout_s=0.1, settle_s=0.0, timeout_s=20)
+            await asyncio.sleep(0.2)
+            e.events.clear()
+            await hub._on_state({"mode": "HOLD", "last": "HOLD:R-DL-01:0"})
+            return list(e.events)
+        finally:
+            await hub.stop()
+    events = asyncio.run(go())
+    assert ev.classify(events)[0] == "error"

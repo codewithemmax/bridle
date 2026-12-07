@@ -176,11 +176,11 @@ class Demo:
 
     async def go(self, target: tuple[float, ...], t_ms: int, tries: int = 4) -> dict[str, Any]:
         """A setup move: retried after a stall. Slow enough from wherever the arm really is
-        (at most 30 deg/s, below the gate's 45), so a setup move is never refused on speed."""
+        (at most 12 deg/s, below the near-you cap of 15), so a setup move is never refused on speed."""
         r: dict[str, Any] = {}
         for _ in range(tries):
             j = self.hub.runner.current_joints()
-            t_ms = max(t_ms, int(max(abs(a - b) for a, b in zip(j, target)) / 30.0 * 1000) + 500)
+            t_ms = max(t_ms, int(max(abs(a - b) for a, b in zip(j, target)) / 12.0 * 1000) + 500)
             r = await self.move(target, t_ms)
             if r["result"] in ("done",):
                 return r

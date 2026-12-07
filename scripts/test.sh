@@ -30,6 +30,8 @@ if [ "${#py_dirs[@]}" -gt 0 ]; then
         echo "error: host/.venv/bin/pytest missing. Create the venv: python3 -m venv host/.venv" >&2
         exit 1
     fi
+    # web/src/generated is ignored by git: write it first, so a clean clone passes (D-73)
+    host/.venv/bin/python tools/gen_web_data.py
     echo "== pytest ${py_dirs[*]}"
     host/.venv/bin/pytest -q "${py_dirs[@]}"
     ran=$((ran + 1))

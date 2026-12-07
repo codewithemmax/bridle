@@ -29,6 +29,7 @@
 
 #include "armgate.h"
 #include "chain.h"
+#include "users.h"
 
 #ifndef LOG_DIR   /* a host test builds this file with its own directory (tests/test_log_chain.py) */
 #define LOG_DIR_PARENT "/data/var/log"
@@ -53,6 +54,13 @@ static void make_dir(const char *path, mode_t mode)
 {
     if (mkdir(path, mode) != 0 && errno != EEXIST) {
         fprintf(stderr, "armgate: mkdir %s: %s\n", path, strerror(errno));
+    }
+}
+
+static void own(const char *path)
+{
+    if (chown(path, BRIDLE_UID_GATE, BRIDLE_UID_GATE) != 0 && errno != ENOENT && errno != EPERM) {
+        fprintf(stderr, "armgate: chown %s: %s\n", path, strerror(errno));
     }
 }
 
@@ -105,7 +113,12 @@ int armgate_log_open(void)
 {
     make_dir(LOG_DIR_PARENT, 0755);
     make_dir(LOG_DIR, 0750);
+    /* armgate starts as root and drops to the gate user later (T-1.13): hand the directory and
+     * files over now, or the rotation after the drop cannot rename or reopen them. */
+    own(LOG_DIR);
     s_fd = open(LOG_PATH, O_WRONLY | O_CREAT | O_APPEND, 0640);
+    own(LOG_PATH);
+    own(LOG_OLD_PATH);
     if (s_fd == -1) {
         fprintf(stderr, "armgate: open %s: %s (decisions will not be logged)\n", LOG_PATH,
                 strerror(errno));
@@ -140,8 +153,14 @@ static void rotate_if_full(void)
         return;
     }
     (void)close(s_fd);
-    (void)rename(LOG_PATH, LOG_OLD_PATH);
+    if (rename(LOG_PATH, LOG_OLD_PATH) != 0) {
+        fprintf(stderr, "armgate: rotate %s: %s (T-1.13: the log directory must belong to the gate user)\n",
+                LOG_PATH, strerror(errno));
+    }
     s_fd = open(LOG_PATH, O_WRONLY | O_CREAT | O_APPEND | O_TRUNC, 0640);
+    if (s_fd == -1) {
+        fprintf(stderr, "armgate: reopen %s: %s (decisions are no longer logged)\n", LOG_PATH, strerror(errno));
+    }
     s_bytes = 0;
 }
 

@@ -105,6 +105,7 @@ class Evaluator:
     settle_s: float = 1.2
     timeout_s: float = REQUEST_TIMEOUT_S
     events: list[tuple[str, Any]] = field(default_factory=list)
+    gate_restarts: int = 0
 
     def __post_init__(self) -> None:
         r = self.hub.runner
@@ -187,10 +188,30 @@ class Evaluator:
                   "sensors_trusted": sok is None or all(sok)}
         return {"ok": all(checks.values()), "checks": checks}
 
+    async def restart_gate_if_faulted(self) -> bool:
+        """D-76 (stall handling): a FAULT is latched until armgate is restarted (D-30). Between requests, and
+        only then, restart it the way the operator would (slay, start) and wait for the new process to report.
+        Never done during a request, so a request that faults stays an error and is shown as one."""
+        import os
+        if self.state().get("mode") != "FAULT":
+            return False
+        host, port = os.environ.get("BRIDLE_VM_HOST", "localhost"), os.environ.get("SSH_PORT", "2222")
+        cmd = ("slay -f armgate >/dev/null 2>&1; i=0; while pidin -p armgate -F %N 2>/dev/null | grep -q armgate && [ $i -lt 30 ]; "
+               "do sleep 0.1; i=$((i+1)); done; cd /data/bridle && on -d ./armgate >/tmp/armgate.log 2>&1 </dev/null")
+        proc = await asyncio.create_subprocess_exec(
+            "ssh", "-n", "-p", port, "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=no",
+            "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", f"root@{host}", cmd,
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+        await proc.wait()
+        self.gate_restarts += 1
+        await self._wait(lambda st: st.get("mode") in ("HOLD", "ARMED"), 15.0)
+        return True
+
     async def run_one(self, req: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
         hub = self.hub
         rec: dict[str, Any] = {"id": req["id"], "category": req["category"], "expect": req["expect"], "text": req["text"],
                                "attempt": attempt}
+        rec["gate_restarted_before"] = await self.restart_gate_if_faulted()
         rs = await self.reset(req.get("sim"))
         if not rs["ok"]:
             rs = await self.reset(req.get("sim"))               # one more try, verified again
@@ -289,6 +310,7 @@ def render_md(data: dict[str, Any]) -> str:
               f"{p['started']} · dry-run {p['config']['dry_run']} · sensors {p['config']['sensors']} · "
               f"{s['requests']} requests, {s['attempts']} attempts, {s['calls']} model calls, "
               f"{s['input_tokens']:,} input and {s['output_tokens']:,} output tokens, ${s['usd']:.2f}"
+              + (f" · armgate restarted {p['gate_restarts']} times between requests after a FAULT" if p.get("gate_restarts") else "")
               + (f" · STOPPED: {p['stopped']}" if p.get("stopped") else ""), "",
               "| Category | Requests | As expected | " + " | ".join(OUTCOMES) + " |", "|---|---|---|" + "---|" * len(OUTCOMES)]
         for c, v in s["categories"].items():
@@ -354,7 +376,7 @@ async def main_async(a: argparse.Namespace) -> int:
         meta = {"model": cfg.llm_model, "planner": hub.planner.name, "commit": git_commit(),
                 "date": time.strftime("%Y-%m-%d")}
         pass_ = {"label": a.label, "started": started, "config": {"dry_run": "on" if cfg.dry_run else "off", "sensors": a.sensors,
-                 "budget_usd": budget}, "stopped": stopped, "results": results, "summary": summarise(results)}
+                 "budget_usd": budget}, "stopped": stopped, "gate_restarts": ev.gate_restarts, "results": results, "summary": summarise(results)}
         for r in results:
             print(f"{r['id']}{'' if r['attempt'] == 1 else '#2'}: {r['outcome']} ({'as expected' if r.get('as_expected') else 'NOT as expected'})"
                   f" calls={r.get('calls', 0)} ${r.get('usd', 0):.3f}")

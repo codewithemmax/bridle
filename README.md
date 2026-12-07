@@ -68,6 +68,7 @@ All measured on this project's QEMU VM on an 8 GB Core i3 laptop. Relative behav
 | armwatch (fault-inject build only) | braked 1.1 to 20.7 ms after the wrist passed its limit, 5 of 6 runs within 20 ms | `docs/evidence/u12-armwatch.txt` |
 | Supervisor | paneld restarted in 0.4 ms; the console never went Not live (longest gap 562 ms) | tracker T-6.3 |
 | State push (ionotify) | 33.4 frames/s, gaps p95 30.6 ms (polling was 30.1 frames/s, p95 35.7 ms) | tracker T-6.7 |
+| Claude planning evaluation | Not measured. The harness and 30 fixed requests are built (`tools/eval_planner.py`, `tests/eval_requests.yaml`), but the three live passes on 2026-12-07 were invalidated by QEMU stalls on this laptop (the gate latched FAULT). No success rates are reported | `docs/evidence/u24-eval.md` |
 
 ## QNX evidence
 

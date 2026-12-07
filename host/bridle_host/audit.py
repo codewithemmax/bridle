@@ -63,6 +63,7 @@ class Row:
     sent: str = ""
     reply: str = ""
     mode: str = ""
+    j: list[float] | None = None   # the four joints the gate held when it decided (from in=)
     seq: int | None = None
     heartbeat: bool = False
     hash: str | None = None
@@ -72,7 +73,7 @@ class Row:
 
     def public(self) -> dict:
         return {"n": self.n, "kind": self.kind, "ms": self.ms, "path": self.path, "verdict": self.verdict,
-                "rule": self.rule, "sent": self.sent, "reply": self.reply, "mode": self.mode, "seq": self.seq,
+                "rule": self.rule, "sent": self.sent, "reply": self.reply, "mode": self.mode, "j": self.j, "seq": self.seq,
                 "heartbeat": self.heartbeat, "hash": self.hash, "status": self.status, "why": self.why}
 
 
@@ -103,6 +104,10 @@ def parse_record(n: int, fname: str, record: str) -> Row:
     if state:
         vals = state.split(",")
         row.mode = _MODES.get(vals[10] if len(vals) > 10 else "", "")
+        try:
+            row.j = [float(v) for v in vals[:4]]
+        except ValueError:
+            row.j = None
     verb = row.sent.split(" ", 1)[0] if row.sent else ""
     row.heartbeat = verb == "HB" and label != "plan"
     sm = re.search(r"(?:^|\s)seq=(\d+)", row.sent)
@@ -217,7 +222,7 @@ class AuditStore:
         if not files:
             return {"available": False}
         res = verify(files)
-        shown = [r for r in res.rows if not r.heartbeat]
+        shown = [r for r in res.rows if not r.heartbeat and r.kind != "plan"]   # dry-runs are counted, not listed
         if before is not None:
             shown = [r for r in shown if r.n < before]
         older = max(0, len(shown) - limit)

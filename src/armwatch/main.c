@@ -20,6 +20,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "check.h"
 #include "limits.h"
 #include "privdrop.h"
 #include "users.h"
@@ -27,21 +28,6 @@
 #define WATCH_PRIO 71         /* between the gate tick (70) and the motor brake check (72) */
 #define PERIOD_NS 10000000L   /* 10 ms */
 #define OFFSET_NS 5000000L    /* first sample 5 ms after start, off the gate's phase */
-#define JOINT_MARGIN_DEG 0.1f /* plus 0.05 for the one-decimal MS line; the gate allows 0.001 past (LIM_EPS_DEG) */
-#define SPEED_FACTOR 2.0f     /* x the gate's global limit */
-#define SPEED_MIN_DT_S 0.030  /* measure speed over at least 30 ms */
-#define TABLE_MARGIN_M 0.01f
-#define DEG (3.14159265358979 / 180.0)
-
-typedef struct {
-    unsigned tick;
-    float pos[LIM_NJOINTS];
-    int brake;
-    int mon;
-} sample_t;
-
-static const float k_lo[LIM_NJOINTS] = {LIM_J0_MIN, LIM_J1_MIN, LIM_J2_MIN, LIM_J3_MIN};
-static const float k_hi[LIM_NJOINTS] = {LIM_J0_MAX, LIM_J1_MAX, LIM_J2_MAX, LIM_J3_MAX};
 
 static double now_s(void)
 {
@@ -81,48 +67,6 @@ static int read_motor(sample_t *s)
         (void)sscanf(t, "tick=%u", &s->tick);
     }
     return 0;
-}
-
-/* Gripper tip height above the floor plane, walking the chain one link at a time (its own
- * formulation; the gate uses fk.c). J1 from horizontal, J2 and J3 relative to the last. */
-static double tip_z(const float j[LIM_NJOINTS])
-{
-    static const double len[3] = {GEO_L1, GEO_L2, GEO_L3};
-    double z = GEO_SHOULDER_Z;
-    double angle = 0.0;
-    for (int link = 0; link < 3; link++) {
-        angle += (double)j[link + 1] * DEG;
-        z += len[link] * sin(angle);
-    }
-    return z;
-}
-
-/* First breach found, or -1. *what gets a short description. */
-static int breach(const sample_t *s, const sample_t *old, double dt, char *what, size_t size)
-{
-    for (int k = 0; k < LIM_NJOINTS; k++) {
-        float margin = JOINT_MARGIN_DEG + 0.05f;
-        if (!isfinite(s->pos[k]) || s->pos[k] < k_lo[k] - margin || s->pos[k] > k_hi[k] + margin) {
-            (void)snprintf(what, size, "joint %d at %.1f, limits %.1f to %.1f", k, (double)s->pos[k],
-                           (double)k_lo[k], (double)k_hi[k]);
-            return k;
-        }
-    }
-    if (old != NULL && dt >= SPEED_MIN_DT_S) {
-        for (int k = 0; k < LIM_NJOINTS; k++) {
-            double dps = fabs((double)(s->pos[k] - old->pos[k])) / dt;
-            if (dps > (double)(LIM_VEL_MAX_DPS * SPEED_FACTOR) + 0.1 / dt) {
-                (void)snprintf(what, size, "joint %d moving %.0f deg/s", k, dps);
-                return k;
-            }
-        }
-    }
-    double z = tip_z(s->pos);
-    if (z < (double)(GEO_TABLE_Z - TABLE_MARGIN_M)) {
-        (void)snprintf(what, size, "gripper %.3f m high, table plane %.3f m", z, (double)GEO_TABLE_Z);
-        return 3;
-    }
-    return -1;
 }
 
 int main(void)

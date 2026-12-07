@@ -173,3 +173,10 @@ Lanes once U-03 works: C lane (U-04, U-05, U-12), host lane (U-06, U-07), web la
 - Inputs: D-74, D-60, D-72, board 08
 - Done when: scripts/test.sh passes from a clean clone; scripts/fuzz.sh shows 0 crashes; live on the VM the screen says Verified with the right count, replay says "N identical", and one flipped byte in the copy gives "Chain broken at record N" (docs/evidence/u21-audit.txt)
 - Gates: G1, G2, G7, G11
+
+### U-22 Random-scenario cross-check (upgrade 6, X-A)
+- Tasks: T-8.6
+- Files: src/armwatch/check.c, check.h, main.c; tests/harness/xc.h, xc_gate.c, xc_watch.c, crosscheck.c; scripts/crosscheck.sh; tests/test_crosscheck.py; docs/evidence/u22-crosscheck.txt
+- Inputs: D-75, context/4 C rule 11
+- Done when: scripts/test.sh passes; scripts/build.sh armwatch links; scripts/fuzz.sh 60 shows 0 crashes; counts for seeds 1 to 5 in the evidence file; any accepted-and-breached move saved to tests/regress/ with an xfail test and reported to the owner
+- Gates: G1, G2, G10

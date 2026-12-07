@@ -28,6 +28,7 @@ QEMU on a laptop stalls now and then, which shows up as late ticks. We kept the 
 
 - 13 of 13 runnable Red Team attacks stopped where expected live, including a note on the cup telling Claude to hurry to your mouth.
 - 9,595,547 fuzzed inputs to the gate core, 0 crashes. 2,932 of 2,932 decisions logged on QNX replayed to identical verdicts on Linux.
+- With illustrative sensor noise on, a frozen sensor still held the arm in about 0.5 s; near the 50 C limit the noisy readings caused false stops, which we measured and left visible rather than tune away.
 - The gate's decision log is linked with SHA-256 so an edited record breaks the chain (tamper-evident, not tamper-proof), and the Audit screen replays it.
 - The gate at priority 70 kept running under two busy processes at 62; at priority 10 it was starved completely.
 - Killing the planner link held the arm in 290 ms; killing the gate braked the motor in 27.3 ms.

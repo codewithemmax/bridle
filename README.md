@@ -133,6 +133,8 @@ scripts/trace.sh              # Timing traces on the VM (operator, over ssh)
 
 The Audit and replay screen reads a copy of the gate's log, whose records are linked by SHA-256, and replays it through the same `validate.c`. The chain is tamper-evident, not tamper-proof: a changed, removed or inserted record in the middle breaks it, but someone who can rewrite the file from that point can recompute it, and a cut tail cannot be seen unless the latest hash was noted down elsewhere.
 
+With illustrative sensor noise switched on (simulated, not a model of a real sensor), the gate still held 503 to 521 ms after a sensor froze; but with the kettle at a true 49.5 C, just under the 50 C limit, noisy readings made the heat zone flap and all 10 moves into it were stopped, a false-stop problem left open for a decision.
+
 Voice uses the browser's speech recognition, which in Chrome and Edge runs in the browser maker's cloud. Typing always works.
 
 ## Licence

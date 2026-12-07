@@ -12,7 +12,8 @@
 .au-table th { text-align: left; padding: 10px; border-bottom: 1px solid var(--rule-strong); font-weight: 700; }
 .au-table td { padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
 .au-table tr.selected { background: var(--surface); }
-.au-table .mono { font-size: 1rem; }
+.au-table .mono { font-size: 1rem; white-space: nowrap; }
+.au-table td:nth-child(3) { white-space: nowrap; }
 .au-break td { background: var(--surface); font-style: italic; }
 .au-pick { min-width: 48px; min-height: 44px; padding: 0 8px; background: none; border: 1px solid transparent; border-radius: var(--r-control); font: inherit; font-family: var(--mono); cursor: pointer; color: inherit; }
 .au-pick[aria-pressed="true"] { font-weight: 700; border-color: var(--rule-strong); }

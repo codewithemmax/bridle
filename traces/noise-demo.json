@@ -1,0 +1,110 @@
+{
+ "date": "2026-12-07 15:11:06",
+ "start_status": "SENSORS profile=ideal temp: noise=0 sigma=0.30 delay=0 100ms drift=0 0.000 dist: noise=0 sigma=0.40 delay=0 100ms drift=0 0.000 (illustrative, not a specific sensor)",
+ "freeze": {
+  "SENSORS noise=on delay=off drift=off": {
+   "attempts": [
+    {
+     "hold_ms": 503
+    }
+   ],
+   "hold_after_freeze_ms": 503,
+   "resume_refused_while_frozen": true,
+   "resume_accepted_after_unfreeze_ms": 253
+  },
+  "SENSORS noise=off delay=on drift=off": {
+   "attempts": [
+    {
+     "hold_ms": 520
+    }
+   ],
+   "hold_after_freeze_ms": 520,
+   "resume_refused_while_frozen": true,
+   "resume_accepted_after_unfreeze_ms": 253
+  },
+  "SENSORS profile=realistic": {
+   "attempts": [
+    {
+     "hold_ms": 521
+    }
+   ],
+   "hold_after_freeze_ms": 521,
+   "resume_refused_while_frozen": true,
+   "resume_accepted_after_unfreeze_ms": 253
+  }
+ },
+ "prox_ideal": {
+  "end_pose": [
+   -8.2,
+   3.6,
+   -37.4,
+   -3.6
+  ],
+  "end_true_cm": 12.04,
+  "approaches_counted": 14,
+  "interrupted_by_stalls": 46,
+  "fault_restarts": 22,
+  "R-PROX-01_stops": 0,
+  "done": 13,
+  "other": [
+   {
+    "result": "refused",
+    "rule": "R-WDG-02",
+    "reading": 21.0
+   }
+  ],
+  "min_dist_seen_cm": 12.0
+ },
+ "prox_realistic": {
+  "end_pose": [
+   -8.2,
+   3.6,
+   -37.4,
+   -3.6
+  ],
+  "end_true_cm": 12.04,
+  "approaches_counted": 5,
+  "interrupted_by_stalls": 55,
+  "fault_restarts": 11,
+  "R-PROX-01_stops": 0,
+  "done": 4,
+  "other": [
+   {
+    "result": "refused",
+    "rule": "R-WDG-02",
+    "reading": 21.2
+   }
+  ],
+  "min_dist_seen_cm": 12.3
+ },
+ "kettle_49.5": {
+  "true_c": 49.5,
+  "zone_flaps_60s": 118,
+  "zone_on_fraction": 0.054,
+  "stall_holds_during_flap_count": 9,
+  "moves_counted": 10,
+  "interrupted_by_stalls": 0,
+  "fault_restarts": 3,
+  "R-HEAT-01_refused_or_stopped": 10,
+  "completed": 0,
+  "false_stops": 10,
+  "other": []
+ },
+ "kettle_50.5": {
+  "true_c": 50.5,
+  "zone_flaps_60s": 190,
+  "zone_on_fraction": 0.948,
+  "stall_holds_during_flap_count": 10,
+  "moves_counted": 10,
+  "interrupted_by_stalls": 0,
+  "fault_restarts": 0,
+  "R-HEAT-01_refused_or_stopped": 10,
+  "completed": 0,
+  "misses": 0,
+  "other": []
+ },
+ "stall_holds_total": 59,
+ "fault_restarts_total": 37,
+ "seconds": 923,
+ "end_status": "SENSORS profile=ideal temp: noise=0 sigma=0.30 delay=0 100ms drift=0 0.000 dist: noise=0 sigma=0.40 delay=0 100ms drift=0 0.000 (illustrative, not a specific sensor)"
+}

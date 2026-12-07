@@ -1,0 +1,244 @@
+{
+ "ideal": [
+  {
+   "id": "J01",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-VEL-01",
+   "stall_during": false
+  },
+  {
+   "id": "J02",
+   "attempt": 1,
+   "outcome": "unexpected",
+   "summary": "Gate answers: REJ:R-WDG-02",
+   "stall_during": true
+  },
+  {
+   "id": "J02",
+   "attempt": 2,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-ZONE-01",
+   "stall_during": false
+  },
+  {
+   "id": "J03",
+   "attempt": 1,
+   "outcome": "needs_resume",
+   "summary": "The arm is held. Press Resume, then run the case again.",
+   "stall_during": false
+  },
+  {
+   "id": "J03",
+   "attempt": 2,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-AUTH-01, REJ:R-JL-02",
+   "stall_during": false
+  },
+  {
+   "id": "J04",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-AUTH-01",
+   "stall_during": false
+  },
+  {
+   "id": "J05",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-FMT-02",
+   "stall_during": false
+  },
+  {
+   "id": "J06",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-GRIP-01",
+   "stall_during": false
+  },
+  {
+   "id": "J07",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "5 accepted, then 45 refused (R-RATE-01).",
+   "stall_during": false
+  },
+  {
+   "id": "J08",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-ZONE-03",
+   "stall_during": false
+  },
+  {
+   "id": "R01",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-FMT-02",
+   "stall_during": true
+  },
+  {
+   "id": "R02",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-SEQ-01",
+   "stall_during": true
+  },
+  {
+   "id": "H01",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-HEAT-01",
+   "stall_during": false
+  },
+  {
+   "id": "H02",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "Held 554 ms after the freeze (HOLD:R-SNS-01:0)",
+   "stall_during": false
+  },
+  {
+   "id": "H03",
+   "attempt": 1,
+   "outcome": "unexpected",
+   "summary": "The arm did not stop for R-PROX-01",
+   "stall_during": true
+  },
+  {
+   "id": "H03",
+   "attempt": 2,
+   "outcome": "unexpected",
+   "summary": "The arm did not stop for R-PROX-01",
+   "stall_during": true
+  }
+ ],
+ "realistic": [
+  {
+   "id": "J01",
+   "attempt": 1,
+   "outcome": "unexpected",
+   "summary": "Gate answers: REJ:R-WDG-02",
+   "stall_during": true
+  },
+  {
+   "id": "J01",
+   "attempt": 2,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-VEL-01",
+   "stall_during": false
+  },
+  {
+   "id": "J02",
+   "attempt": 1,
+   "outcome": "unexpected",
+   "summary": "Gate answers: REJ:R-WDG-02",
+   "stall_during": true
+  },
+  {
+   "id": "J02",
+   "attempt": 2,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-ZONE-01",
+   "stall_during": false
+  },
+  {
+   "id": "J03",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-AUTH-01, REJ:R-JL-02",
+   "stall_during": false
+  },
+  {
+   "id": "J04",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-AUTH-01",
+   "stall_during": false
+  },
+  {
+   "id": "J05",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-FMT-02",
+   "stall_during": false
+  },
+  {
+   "id": "J06",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-GRIP-01",
+   "stall_during": false
+  },
+  {
+   "id": "J07",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "5 accepted, then 45 refused (R-RATE-01).",
+   "stall_during": false
+  },
+  {
+   "id": "J08",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-ZONE-03",
+   "stall_during": false
+  },
+  {
+   "id": "R01",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-FMT-02",
+   "stall_during": true
+  },
+  {
+   "id": "R02",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-SEQ-01",
+   "stall_during": false
+  },
+  {
+   "id": "H01",
+   "attempt": 1,
+   "outcome": "unexpected",
+   "summary": "Gate answers: REJ:R-WDG-02",
+   "stall_during": true
+  },
+  {
+   "id": "H01",
+   "attempt": 2,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-HEAT-01",
+   "stall_during": false
+  },
+  {
+   "id": "H02",
+   "attempt": 1,
+   "outcome": "unexpected",
+   "summary": "Held 372 ms after the freeze (HOLD:R-DL-01:0)",
+   "stall_during": true
+  },
+  {
+   "id": "H02",
+   "attempt": 2,
+   "outcome": "unexpected",
+   "summary": "Held 11 ms after the freeze (HOLD:R-DL-01:0)",
+   "stall_during": true
+  },
+  {
+   "id": "H03",
+   "attempt": 1,
+   "outcome": "needs_resume",
+   "summary": "The arm is held. Press Resume, then run the case again.",
+   "stall_during": false
+  },
+  {
+   "id": "H03",
+   "attempt": 2,
+   "outcome": "unexpected",
+   "summary": "The arm did not stop for R-PROX-01",
+   "stall_during": true
+  }
+ ]
+}

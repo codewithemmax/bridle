@@ -8,6 +8,7 @@
 
 #include "limits.h"
 #include "proto.h"
+#include "sensor_model.h"
 
 #define ARMSIM_REST_J {-90.0f, 30.0f, -60.0f, 0.0f}
 #define ARMSIM_BRAKE_PRIO 72 /* above the gate tick (70), context/2 section 7 */
@@ -30,6 +31,9 @@ typedef struct {
     uint32_t temp_seq, dist_seq, rng;
     int freeze_temp, freeze_dist;
     uint64_t sens_ns;
+    /* U-23 (D-77): optional illustrative noise, delay and drift; IDEAL (all off) by default */
+    sensor_model_t temp_model, dist_model;
+    int noise_profile;      /* 0 ideal, 1 realistic, 2 custom (effects switched one by one) */
 } armsim_t;
 
 uint64_t armsim_now_ns(void);
@@ -50,6 +54,10 @@ void armsim_monitor_brake(armsim_t *m, const char *reason, int joint);
 void armsim_sensors_init(armsim_t *m);
 void armsim_sensors_update(armsim_t *m);
 int armsim_simctl(armsim_t *m, const char *line);
+/* /dev/simnoise (root only, D-77): "SENSORS profile=ideal|realistic" or any of noise=, delay=,
+ * drift= on|off [sensor=temp|dist|both]. 0 on success. */
+int armsim_simnoise(armsim_t *m, const char *line);
+size_t armsim_simnoise_status(armsim_t *m, char *buf, size_t size);
 
 /* resmgr.c */
 int armsim_resmgr_run(armsim_t *m);

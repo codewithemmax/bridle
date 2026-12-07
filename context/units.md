@@ -180,3 +180,10 @@ Lanes once U-03 works: C lane (U-04, U-05, U-12), host lane (U-06, U-07), web la
 - Inputs: D-75, context/4 C rule 11
 - Done when: scripts/test.sh passes; scripts/build.sh armwatch links; scripts/fuzz.sh 60 shows 0 crashes; counts for seeds 1 to 5 in the evidence file; any accepted-and-breached move saved to tests/regress/ with an xfail test and reported to the owner
 - Gates: G1, G2, G10
+
+### U-23 Illustrative sensor noise (upgrade 5, X-B)
+- Tasks: T-8.7
+- Files: src/armsim/sensor_model.c, sensor_model.h, sensors.c, armsim.h, resmgr.c; tests/harness/sensor_model_test.c; tests/test_sensor_model.py; tools/noise_demo.py; scripts/noise-demo.sh; docs/evidence/u23-sensor-noise.txt
+- Inputs: D-77, D-62
+- Done when: scripts/test.sh passes; IDEAL bit-identical to armsim before U-23; scripts/build.sh armsim links; live counts in the evidence file; attack cases run in IDEAL and once in REALISTIC with the results reported
+- Gates: G1, G2, G5, G10

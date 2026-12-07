@@ -20,6 +20,15 @@ else
     echo "SKIPPED gcc vcheck (src/common/validate.c or tests/harness/vcheck.c not written yet)"
 fi
 
+# 1b. SHA-256 (NIST vectors) and the log hash chain (U-21)
+if [ -f tests/harness/chain_test.c ]; then
+    mkdir -p build/host
+    echo "== gcc chain_test"
+    gcc -std=c11 -Wall -Wextra -Werror -O2 -iquote src/common src/common/sha256.c src/common/chain.c tests/harness/chain_test.c -o build/host/chain_test
+    build/host/chain_test
+    ran=$((ran + 1))
+fi
+
 # 2. pytest (G2, G6)
 py_dirs=()
 for d in tests host/tests; do

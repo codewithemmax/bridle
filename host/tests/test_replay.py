@@ -51,3 +51,13 @@ def test_replay_runs_dry_run_records_through_gate_plan() -> None:
     bad = rp.parse(f"1000 plan OK - {STATE} len={len(line)} | {line} | PLAN ok n=2")
     assert isinstance(bad, dict)
     assert not rp.replay(lib, bad)[0]
+
+
+def test_h_field_is_ignored_and_chain_start_is_its_own_kind() -> None:
+    old = "1000 cmd OK - in=0,0,0,0,0,0,10,0,0,0,0 len=2 | HB | OK"
+    h = "ab" * 32
+    a, b = rp.parse(old.replace(" len=2", f" len=2 h={h}")), rp.parse(old)
+    assert isinstance(a, dict) and isinstance(b, dict)
+    assert {k: v for k, v in a.items() if k != "state"} == {k: v for k, v in b.items() if k != "state"}
+    assert rp.parse(f"0 chain OK - h={h} | chain-start | why") == "chain-start"
+    assert rp.parse(f"0 chain OK - h={h} | something else | why") != "chain-start"

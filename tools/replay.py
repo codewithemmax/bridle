@@ -11,16 +11,21 @@ whole reply line. Nothing is skipped silently:
   old format      a record written before D-60, without in= (cannot be replayed)
   cut             the escaped line was cut in the log (len= disagrees), so not replayable
   unreadable      the record does not parse
+  chain-start     a visible chain break marker (D-74), not a decision, counted on its own
+
+The h=<hex> hash chain (D-74) is ignored here: tools replay what the gate decided, and the
+host's audit.py checks the chain. Records without h= still replay.
 
 Dry-run records (path "plan", D-72) are replayed through gate_plan() and counted on their
 own line, so the decision count stays real decisions only.
 
-Usage: tools/replay.py [gate.log]     (default traces/gate.log)
+Usage: tools/replay.py [--json] [gate.log]     (default traces/gate.log; --json prints one JSON object)
 Exit 0 only if every replayable record is identical and there is at least one.
 """
 from __future__ import annotations
 
 import ctypes
+import json
 import re
 import subprocess
 import sys
@@ -96,7 +101,8 @@ def unescape(s: str) -> bytes:
     return bytes(out)
 
 
-_HEAD = re.compile(r"^(\d+) (cmd|admin|plan) (OK|REJ) (\S+) in=([^ ]+) len=(\d+)$")
+_HEAD = re.compile(r"^(\d+) (cmd|admin|plan) (OK|REJ) (\S+) in=([^ ]+) len=(\d+)(?: h=[0-9a-f]{64})?$")
+_CHAIN = re.compile(r"^\d+ chain OK - h=[0-9a-f]{64}$")
 
 
 def parse(record: str) -> dict | str:
@@ -107,6 +113,8 @@ def parse(record: str) -> dict | str:
     if first < 0 or last == first:
         return "unreadable"
     head, line, reply = record[:first], record[first + 3:last], record[last + 3:]
+    if _CHAIN.match(head) and line == "chain-start":
+        return "chain-start"
     m = _HEAD.match(head)
     if not m:
         return "old format" if " in=" not in head else "unreadable"
@@ -147,11 +155,14 @@ def replay(lib: ctypes.CDLL, rec: dict) -> tuple[bool, str]:
 
 
 def main() -> int:
-    log = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "traces" / "gate.log"
+    args = [a for a in sys.argv[1:] if a != "--json"]
+    as_json = "--json" in sys.argv[1:]
+    log = Path(args[0]) if args else ROOT / "traces" / "gate.log"
     lib = build()
-    counts = {"identical": 0, "different": 0, "old format": 0, "cut": 0, "unreadable": 0}
+    counts = {"identical": 0, "different": 0, "old format": 0, "cut": 0, "unreadable": 0, "chain-start": 0}
     by_verdict = {"OK": 0, "REJ": 0}
     plans = {"identical": 0, "different": 0}
+    diffs: list[dict] = []
     for n, record in enumerate(log.read_text(encoding="latin-1").splitlines(), 1):
         if not record.strip():
             continue
@@ -163,22 +174,35 @@ def main() -> int:
         if rec["plan"]:
             plans["identical" if same else "different"] += 1
             if not same:
-                print(f"line {n}: DIFFERENT (dry-run)\n  {record}\n  {why}")
+                diffs.append({"line": n, "dry_run": True})
+                if not as_json:
+                    print(f"line {n}: DIFFERENT (dry-run)\n  {record}\n  {why}")
             continue
         if same:
             counts["identical"] += 1
             by_verdict["OK" if rec["ok"] else "REJ"] += 1
         else:
             counts["different"] += 1
-            print(f"line {n}: DIFFERENT\n  {record}\n  {why}")
+            diffs.append({"line": n, "dry_run": False})
+            if not as_json:
+                print(f"line {n}: DIFFERENT\n  {record}\n  {why}")
     replayed = counts["identical"] + counts["different"]
+    ok = replayed > 0 and counts["different"] == 0 and plans["different"] == 0
+    if as_json:
+        print(json.dumps({"replayed": replayed, "identical": counts["identical"], "different": counts["different"],
+                          "old_format": counts["old format"], "cut": counts["cut"], "unreadable": counts["unreadable"],
+                          "chain_start": counts["chain-start"], "ok_decisions": by_verdict["OK"],
+                          "rejected_decisions": by_verdict["REJ"], "plans_identical": plans["identical"],
+                          "plans_different": plans["different"], "differences": diffs, "all_identical": ok}))
+        return 0 if ok else 1
     print(f"replay: {log.name}: replayed {replayed} decisions through validate.c: {counts['identical']} identical "
           f"({by_verdict['OK']} OK, {by_verdict['REJ']} REJ), {counts['different']} different; "
-          f"not replayable: {counts['old format']} old format, {counts['cut']} cut, {counts['unreadable']} unreadable")
+          f"not replayable: {counts['old format']} old format, {counts['cut']} cut, {counts['unreadable']} unreadable"
+          + (f"; {counts['chain-start']} chain-start marker(s)" if counts["chain-start"] else ""))
     if plans["identical"] or plans["different"]:
         print(f"replay: also replayed {plans['identical'] + plans['different']} dry-runs (PLAN, not decisions) "
               f"through gate_plan: {plans['identical']} identical, {plans['different']} different")
-    return 0 if replayed > 0 and counts["different"] == 0 and plans["different"] == 0 else 1
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

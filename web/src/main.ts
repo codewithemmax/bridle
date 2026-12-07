@@ -15,9 +15,11 @@ import { Conversation } from "./console/Conversation";
 import { Connect } from "./screens/Connect";
 import { RedTeam } from "./screens/RedTeam";
 import { Timing } from "./screens/Timing";
+import { Audit } from "./screens/Audit";
 import { SettingsScreen } from "./screens/Settings";
 import "./screens/screens.css";
 import "./screens/settings.css";
+import "./screens/audit.css";
 import { applyTo, settings } from "./settings/settings";
 
 /* Text size, colours and motion (D-54, D-73): index.html set them before first paint; this
@@ -55,7 +57,7 @@ consoleView.append(sceneCol, rail);
 interface Page { el: HTMLElement; show(): Promise<void> | void; hide(): void; }
 const connect = new Connect(store, () => show("console"));
 const pages: Partial<Record<Screen, Page>> = {
-  connect, "red-team": new RedTeam(() => show("console"), () => { link.send({ t: "resume" }); }), timing: new Timing(),
+  connect, "red-team": new RedTeam(() => show("console"), () => { link.send({ t: "resume" }); }), timing: new Timing(), audit: new Audit(),
   settings: new SettingsScreen(store, () => show("console")),
 };
 let bootSeen = -1;

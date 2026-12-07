@@ -166,3 +166,10 @@ Lanes once U-03 works: C lane (U-04, U-05, U-12), host lane (U-06, U-07), web la
 - Inputs: D-73, board 09
 - Done when: bun run build and bun test pass; scripts/test.sh passes from a clean clone; at Largest and in high contrast no screen scrolls sideways at 1280 px; no setting reaches the gate
 - Gates: G11
+
+### U-21 Audit and replay screen (upgrade 7)
+- Tasks: T-6.8, T-6.3a, T-1.13 (fix)
+- Files: src/common/sha256.c/h, chain.c/h; src/armgate/log.c; tools/replay.py; host/bridle_host/audit.py, app.py; scripts/fetch-gate-log.sh, check-pidin.sh; web/src/screens/Audit.ts, auditModel.ts, audit.css; web/src/console/Scene.ts (replay mode); tests/harness/chain_test.c, tests/test_log_chain.py, host/tests/test_audit.py, web/test/auditModel.test.ts
+- Inputs: D-74, D-60, D-72, board 08
+- Done when: scripts/test.sh passes from a clean clone; scripts/fuzz.sh shows 0 crashes; live on the VM the screen says Verified with the right count, replay says "N identical", and one flipped byte in the copy gives "Chain broken at record N" (docs/evidence/u21-audit.txt)
+- Gates: G1, G2, G7, G11

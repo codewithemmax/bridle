@@ -22,7 +22,7 @@ HOST_HTTP="http://127.0.0.1:${HOST_PORT:-8000}"
 HOST_WS="ws://127.0.0.1:${HOST_PORT:-8000}/ws"
 PY=host/.venv/bin/python
 vm() { ssh -n "${SSH_OPTS[@]}" "$TARGET" "$1"; }
-gone() { echo "i=0; while pidin -p $1 >/dev/null 2>&1 && [ \$i -lt 30 ]; do sleep 0.1; i=\$((i+1)); done"; }
+gone() { echo "i=0; while $(pidin_has $1) && [ \$i -lt 30 ]; do sleep 0.1; i=\$((i+1)); done"; }
 
 state() {   # one state frame from the host: mode and last=
     "$PY" - "$HOST_WS" "${1:-}" <<'EOF'
@@ -41,7 +41,7 @@ asyncio.run(main(sys.argv[1], sys.argv[2]))
 EOF
 }
 
-vm "pidin -p armwatch >/dev/null 2>&1" || { echo "armwatch is not running: scripts/deploy.sh armsim armgate armwatch" >&2; exit 1; }
+vm "$(pidin_has armwatch)" || { echo "armwatch is not running: scripts/deploy.sh armsim armgate armwatch" >&2; exit 1; }
 
 load_qnx_env
 echo "build armgate-inject (-DGATE_FAULT_INJECT, demo only)"

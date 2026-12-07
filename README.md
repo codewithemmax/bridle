@@ -136,6 +136,8 @@ The Audit and replay screen reads a copy of the gate's log, whose records are li
 
 In 5 random runs of 100,000 scenarios each (1,748,917 moves, simulated in this test, not exhaustive), the gate accepted no move that armwatch's own joint, speed and table checks would have stopped; the gate's 16-point table check let a straight line dip at most 1.0 mm under the plane between its sample points, against armwatch's 10 mm margin.
 
+With illustrative sensor noise switched on (simulated, not a model of a real sensor), the gate still held 503 to 521 ms after a sensor froze; but with the kettle at a true 49.5 C, just under the 50 C limit, noisy readings made the heat zone flap and all 10 moves into it were stopped, a false-stop problem; taking the median of the last three readings cut the flapping but still left 9 of 10 of those moves stopped.
+
 Voice uses the browser's speech recognition, which in Chrome and Edge runs in the browser maker's cloud. Typing always works.
 
 ## Licence

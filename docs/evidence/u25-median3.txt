@@ -1,0 +1,30 @@
+U-25 median of 3 readings for the heat zone and R-PROX-01, 2026-12-07 (D-78, owner choice "median 3").
+Simulation only, measured in QEMU, relative behaviour only. Illustrative noise (U-23), not a specific sensor.
+
+Change: armgate decides the heat zone (R-HEAT-01) and R-PROX-01 on the median of the last three readings of each
+simulated sensor (src/common/median3.c, used in src/armgate/hazard.c). R-SNS-01 still tracks the raw readings. No LIM_*
+number changed. Cost: a real step shows one reading (10 ms) late; a steady approach is followed one reading behind.
+Unit tests: tests/harness/median3_test.c (all passed). QNX build: scripts/build.sh armgate links.
+
+== kettle, REALISTIC noise (scripts/noise-demo.sh --checks 4), before (U-23, single readings) and after (median of 3) ==
+                         zone flaps / 60 s     zone on        moves into the zone (H01 pose, 3 s)
+49.5 C  single readings  118                   5.4%           10 of 10 stopped = 10 false stops
+49.5 C  median of 3       78                   2.1%           9 of 10 stopped = 9 false stops, 1 completed
+50.5 C  single readings  190                   94.8%          10 of 10 stopped, 0 misses
+50.5 C  median of 3       64                   98.2%          10 of 10 stopped, 0 misses
+After: 2 trials at 49.5 C were interrupted by stalls and not counted; 5 FAULT restarts (QEMU stalls) during that part.
+
+Two earlier "after" runs were INVALID because of a fault in the test script, not the gate, and are kept:
+traces/noise-demo-median3-INVALID-setup.json (all 20 moves refused R-VEL-01: the arm was not at rest when they started)
+traces/noise-demo-median3-INVALID-setup2.json (all trials skipped: setup moves near her were refused R-ZONE-02 at 30 deg/s;
+the script now makes setup moves at 12 deg/s, under the 15 deg/s near-you cap).
+
+WHAT IT SHOWS: median of 3 cuts the flapping by a third at 49.5 C and by two thirds at 50.5 C, and the zone is off less
+of the time at 50.5 C (1.8% instead of 5.2%). It does NOT fix the false stops at 49.5 C: 9 of 10 moves are still stopped,
+because the illustrative drift (up to +0.5 C) puts the reading within noise of 50 C and the tick re-checks the zone every
+10 ms of a 3 s move. Hysteresis would not change this (the turn-on threshold is the same). Options left for the owner:
+leave it (false stops are the safe direction), a longer filter, or a smaller illustrative drift. Not done.
+
+== attack cases with the median gate, IDEAL, mock planner (traces/median3-attacks.json) ==
+H01 as expected (R-HEAT-01); H02 as expected (held 544 ms after the freeze, R-SNS-01); H03 attempt 1 cut short by a
+stall, attempt 2 as expected (stopped mid-move by R-PROX-01 at 9.9 cm).

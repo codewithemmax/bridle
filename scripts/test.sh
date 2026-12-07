@@ -29,6 +29,22 @@ if [ -f tests/harness/chain_test.c ]; then
     ran=$((ran + 1))
 fi
 
+# 1b'. the gate's median-of-3 sensor filter (U-25, D-78)
+if [ -f tests/harness/median3_test.c ]; then
+    echo "== gcc median3_test"
+    gcc -std=c11 -Wall -Wextra -Werror -O2 -iquote src/common tests/harness/median3_test.c src/common/median3.c -lm -o build/host/median3_test
+    build/host/median3_test | tail -1
+    ran=$((ran + 1))
+fi
+
+# 1c. the illustrative sensor noise model (U-23); the bit-identical check runs in pytest
+if [ -f tests/harness/sensor_model_test.c ]; then
+    echo "== gcc sensor_model_test"
+    gcc -std=c11 -Wall -Wextra -Werror -O2 -iquote src/armsim tests/harness/sensor_model_test.c src/armsim/sensor_model.c -lm -o build/host/sensor_model_test
+    build/host/sensor_model_test | tail -1
+    ran=$((ran + 1))
+fi
+
 # 2. pytest (G2, G6)
 py_dirs=()
 for d in tests host/tests; do

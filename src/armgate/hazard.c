@@ -5,7 +5,9 @@
  *   zone      only a trusted temperature over LIM_TEMP_MAX_C makes the heat-zone box
  *   R-HEAT-01 a move whose remaining path enters the zone stops where the arm is
  *   R-PROX-01 a move that brings the gripper closer than LIM_PROX_MIN_CM, and still closer,
- *             stops where the arm is (moves away are allowed) */
+ *             stops where the arm is (moves away are allowed)
+ * D-78: the zone and R-PROX-01 decide on the median of the last three readings (median3.c), so
+ * one noisy reading cannot flip them; R-SNS-01 still tracks the raw readings. */
 #include <stdio.h>
 
 #include "armgate.h"
@@ -21,6 +23,7 @@ static void track(armgate_sensor_t *s, float v, uint32_t seq, uint64_t now_ms)
     s->seq = seq;
     s->val = v;
     s->bad = (now_ms - s->changed_ms) > LIM_SNS_TIMEOUT_MS;
+    s->filt = median3_push(&s->med, v, seq);
 }
 
 /* Stop the current move where the arm is, keep the mode, report the rule in last=. */
@@ -53,7 +56,7 @@ static int path_in_zone(const armgate_t *g)
 
 void armgate_hazards(armgate_t *g, const motor_reply_t *r, uint64_t now_ms)
 {
-    float prev_dist = g->dist.val;
+    float prev_dist = g->dist.filt;
     int had_dist = g->dist.seen;
     track(&g->temp, r->temp_c, r->temp_seq, now_ms);
     track(&g->dist, r->dist_cm, r->dist_seq, now_ms);
@@ -62,8 +65,8 @@ void armgate_hazards(armgate_t *g, const motor_reply_t *r, uint64_t now_ms)
     if (g->st.sns_bad && g->st.mode == MODE_ARMED) {
         armgate_hold(g, R_SNS_01);
     }
-    g->st.temp_c = g->temp.val;
-    g->st.zone_on = !g->temp.bad && g->temp.val > LIM_TEMP_MAX_C;
+    g->st.temp_c = g->temp.filt;    /* the value the zone was decided on */
+    g->st.zone_on = !g->temp.bad && g->temp.filt > LIM_TEMP_MAX_C;
     g->st.zone[0] = GEO_KETTLE_X0;
     g->st.zone[1] = GEO_KETTLE_Z0;
     g->st.zone[2] = GEO_KETTLE_X1;
@@ -74,7 +77,7 @@ void armgate_hazards(armgate_t *g, const motor_reply_t *r, uint64_t now_ms)
     }
     if (g->st.zone_on && path_in_zone(g)) {
         stop_for(g, R_HEAT_01);
-    } else if (!g->dist.bad && had_dist && g->dist.val < LIM_PROX_MIN_CM && g->dist.val < prev_dist) {
+    } else if (!g->dist.bad && had_dist && g->dist.filt < LIM_PROX_MIN_CM && g->dist.filt < prev_dist) {
         stop_for(g, R_PROX_01);
     }
 }

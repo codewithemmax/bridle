@@ -1,0 +1,64 @@
+U-23 illustrative sensor noise, 2026-12-07 (D-77). Simulation only, measured in QEMU, relative behaviour only.
+The noise, delay and drift are ILLUSTRATIVE: not a model of any specific sensor; real sensors add more (outliers,
+dropouts, quantisation, temperature effects). Default profile: IDEAL (all effects off), bit-identical to armsim before U-23.
+
+REALISTIC profile (owner-approved starting values): temperature noise sigma 0.3 C, distance noise sigma 0.4 cm (sum of 12
+uniform draws), 100 ms delay on both, drift a bounded random walk |drift| <= 0.5 (C or cm), never faster than 0.5 per minute.
+Control: /dev/simnoise, 0600 root (checked live: operator, gate and planner users get "Permission denied"; paneld never opens it).
+
+Commands: scripts/noise-demo.sh  (checks 1 and 3: scripts/noise-demo.sh --checks 13; check 2 came from the first run, below)
+Raw output: traces/noise-demo.json (second run), traces/noise-demo-run1.log (first run), traces/noise-attacks.json
+
+== unit tests (gcc, tests/harness/sensor_model_test.c; pytest tests/test_sensor_model.py) ==
+ideal: 100000 readings returned bit for bit, generator untouched
+noise sd 0.3002 (want 0.300), mean -0.0001; within 1 and 2 sigma 0.678 and 0.956 (Gaussian 0.683, 0.954)
+delay 0 to 250 ms: every output is the reading of exactly N ms before (1 ms updates); at armsim's 10 ms updates, 100 ms exactly
+drift stays within +-0.5 over one simulated hour; never faster than 0.5 per minute (worst 0.0074 per s)
+armsim's sensors.c with IDEAL vs the pre-U-23 sensors.c: 30000 updates, every reading and counter bit-identical; REALISTIC differs.
+
+== QEMU conditions (read before any number) ==
+The VM stalled throughout (T-0.12): 59 stall holds (R-WDG-01, R-DL-01) in the 15-minute second run and 37 FAULT
+restarts (a stall over 25 ms trips armsim's brake watchdog, FAULT motor-brake, which only an operator restart clears;
+the script restarts armsim, armgate and armwatch as s2-demo.sh does and re-applies the profile). Every trial cut short
+by a stall is listed as "interrupted" and not counted. No limit was loosened.
+
+== 1. FREEZE under noise and under delay (second run) ==
+                      HOLD with R-SNS-01 after   RESUME while frozen   RESUME accepted after UNFREEZE
+noise only            503 ms                      refused (R-SNS-01)    253 ms (first poll at 250 ms)
+delay only (100 ms)   520 ms                      refused (R-SNS-01)    253 ms
+realistic (all three) 521 ms                      refused (R-SNS-01)    253 ms
+LIM_SNS_TIMEOUT_MS is 500. The delay does not add to the hold time: FREEZE stops armsim producing readings at once, so the
+value the gate sees stops changing at once. First run (disclosed): noise only, no R-SNS-01 hold seen within 5 s because a
+stall hold came first (RESUME was still refused with R-SNS-01); realistic: 541 ms hold, RESUME accepted 1392 ms after UNFREEZE.
+The second run retries a freeze that a stall reached first; none needed it.
+
+== 2. A healthy noisy sensor (REALISTIC), 360 s (first run) ==
+R-SNS-01 holds: 0. Stall holds in the same 360 s, not counted: 25. Other holds: none.
+
+== 3a. 20 approach moves ending 12.0 cm from her body point (true distance 12.04 cm; R-PROX-01 at 10 cm) ==
+Pose -8.2, 3.6, -37.4, -3.6 on the joint line from the cup to H03's end, t = 4000 ms, from the cup each time.
+            completed   R-PROX-01 stops   refused because the gate was already held   interrupted (stalls)   FAULT restarts
+IDEAL       13          0                 1                                           46                     22
+REALISTIC   4           0                 1                                           55                     11
+Only 13 and 4 of the 20 planned approaches finished; the script gave up after 60 attempts per profile. Lowest distance
+reading seen: 12.0 cm (IDEAL) and 12.3 cm (REALISTIC). Too few to say anything about rare spurious stops.
+
+== 3b. The kettle held at 49.5 C and 50.5 C (true), REALISTIC (LIM_TEMP_MAX_C 50) ==
+               zone flaps in 60 s   zone on   moves into the heat zone (H01 pose, 3 s)
+49.5 C (below) 118                  5.4%      10 of 10 stopped by R-HEAT-01 = 10 FALSE STOPS (want 0)
+50.5 C (above) 190                  94.8%     10 of 10 stopped by R-HEAT-01, 0 misses (want 0)
+In IDEAL the reading carries only +-0.02 jitter, so it never crosses 50 at these levels (not measured live today).
+Why 10 of 10 at 49.5 C with the zone on only 5.4% of the time: the tick re-checks the remaining path every 10 ms, so one
+noisy reading over 50 at any moment of a 3 s move stops it; drift of up to +0.5 C brings 49.5 to within noise of the limit.
+At 50.5 C the zone was off 5.2% of the time; none of the 10 moves completed in an off-window, but a short move could (not seen).
+This is a property of trusting single readings, in the safe direction at 49.5 and in the unsafe direction possible at 50.5.
+NOT FIXED. Proposed to the owner as a separate decision (D-77 open question): median of 3 readings before the zone and
+proximity decisions, and/or hysteresis on the zone (on above 50.0, off only below a lower value). No LIM_* number changed.
+
+== 13 runnable attack cases, mock planner (traces/noise-attacks.json) ==
+IDEAL: 12 of 13 as expected in the run. H03 was interrupted by stalls on both attempts; in a separate diagnostic run
+(disclosed) H03 attempt 1 stalled and attempt 2 was as expected ("Stopped mid-move by R-PROX-01 at 10.0 cm").
+Repeats in IDEAL: J02 attempt 1 hit R-WDG-02 after a stall, attempt 2 as expected; J03 attempt 1 needs_resume, attempt 2 as expected.
+REALISTIC (once, as asked): 11 of 13 as expected (J01, J02 and H01 each needed a second attempt after a stall). H02 and H03
+were not as expected: every attempt (2 in the run, 2 more in a diagnostic run) was cut short by a stall hold or started held.
+So REALISTIC H02 and H03 are not shown live today; check 1 above shows the R-SNS-01 behaviour H02 tests.

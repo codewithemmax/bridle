@@ -101,7 +101,7 @@ Status legend: [ ] not started, [~] in progress, [x] done, [!] blocked (reason r
 - [x] T-6.1 (S1) fuzz/fuzz_validate.c, 10 min run, 0 crashes; tools/replay.py identical verdicts
 - [~] T-6.2 (S2) armwatch, /dev/motor/brake, R-MON-01 to FAULT; -DGATE_FAULT_INJECT demo build (built and shown live: 5 of 6 demo runs braked within 20 ms (1.1 to 19.2 ms; one 20.7 ms); still owed: a console screenshot of Fault R-MON-01, VM was down)
 - [x] T-6.3 (S3) supervisor (or PLMS) restarts aiproxy and paneld only
-- [ ] T-6.3a `pidin -p NAME` exits 0 even with no match, so the wait loops in deploy.sh and trace.sh always run 3 s and the armwatch check in s2-demo.sh never fails; test for the name in the output instead (found in U-13)
+- [x] T-6.3a `pidin -p NAME` exits 0 even with no match, so the wait loops in deploy.sh and trace.sh always run 3 s and the armwatch check in s2-demo.sh never fails; test for the name in the output instead (found in U-13). Fixed U-21 step 0: pidin_has() in env.sh greps the name in `pidin -p NAME -F %N`; scripts/check-pidin.sh proves s2-demo.sh fails without armwatch (stub ssh and pidin). Not yet run on the real VM: the %N output format is assumed, first deploy.sh run confirms it.
 - [x] T-6.4 (S4) Sensors in armsim, /dev/simctl, state fields, R-HEAT-01, R-PROX-01, R-SNS-01
 - [x] T-6.5 (S4) Hazard layer in the scene, two extra limit bars, H01-H03
 - [ ] T-6.6 (S6) Security policies, 1.5-day timebox Mon 7 Dec to Tue 8 Dec 18:00

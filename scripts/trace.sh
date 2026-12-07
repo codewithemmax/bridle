@@ -65,7 +65,7 @@ EOF
 }
 
 # Wait for a program to be gone after slay (slay returns before it exits).
-gone() { echo "i=0; while pidin -p $1 >/dev/null 2>&1 && [ \$i -lt 30 ]; do sleep 0.1; i=\$((i+1)); done"; }
+gone() { echo "i=0; while $(pidin_has $1) && [ \$i -lt 30 ]; do sleep 0.1; i=\$((i+1)); done"; }
 
 restart_gate() {   # the normal armsim and armgate, armsim first (deploy order)
     vm "slay -f armgate armgate-p10 armsim >/dev/null 2>&1; $(gone armgate); $(gone armgate-p10); $(gone armsim); cd $REMOTE && on -d ./armsim >/tmp/armsim.log 2>&1 </dev/null; sleep 0.5; on -d ./armgate >/tmp/armgate.log 2>&1 </dev/null"

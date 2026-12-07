@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { controlsFor, spoken, transcript } from "../src/console/Conversation";
+import { controlsFor, ruleWords, spoken, spokenFor, transcript } from "../src/console/Conversation";
 import type { Decision } from "../src/store";
 
 test("controls follow the state table (context/3 section 4)", () => {
@@ -29,4 +29,11 @@ test("transcript interleaves chats and planner results by time, keeping operator
                            [d(4, "operator"), d(2, "llm"), d(5, "event", "HOLD")]);
   expect(lines.map((l) => (l.kind === "chat" ? l.who : l.d.source))).toEqual(["you", "llm", "claude", "event"]);
   expect(transcript([], [d(1, "llm"), d(2, "llm"), d(3, "llm")], 2).length).toBe(2);
+});
+
+test("Detailed mode reads rule IDs out (D-73)", () => {
+  expect(ruleWords("R-ZONE-02")).toBe("R zone zero two");
+  expect(ruleWords("R-WDG-01")).toBe("R W D G zero one");
+  expect(spokenFor("Too fast near you. Slowing down. R-ZONE-02", "detailed")).toBe("Too fast near you. Slowing down. R zone zero two");
+  expect(spokenFor("Too fast near you (R-ZONE-02).", "short")).toBe("Too fast near you.");
 });

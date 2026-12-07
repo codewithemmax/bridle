@@ -55,7 +55,13 @@ const QM = "(prefers-reduced-motion: reduce)";
 export class SettingsStore {
   private s: Settings;
   private subs = new Set<() => void>();
-  constructor(private storage: StorageLike | null, private media: MediaFn, private forcedTheme: string | null = null) {
+  private storage: StorageLike | null;
+  private media: MediaFn;
+  private forcedTheme: string | null;
+  constructor(storage: StorageLike | null, media: MediaFn, forcedTheme: string | null = null) {
+    this.storage = storage;
+    this.media = media;
+    this.forcedTheme = forcedTheme;
     let raw: string | null = null;
     try { raw = storage?.getItem(KEY) ?? null; } catch { raw = null; }
     this.s = parse(raw);

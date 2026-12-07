@@ -50,3 +50,15 @@ test("index.html applies the same key before first paint", () => {
   expect(html).toContain(KEY);
   for (const a of ["dataset.text", "dataset.theme", "dataset.motion"]) expect(html).toContain(a);
 });
+
+test("Settings shows only real limits, real rule IDs and true About lines (D-73)", async () => {
+  const { LIMIT_ROWS, ABOUT, SIM_STATEMENT } = await import("../src/screens/Settings");
+  const rules = readFileSync(new URL("../../src/common/rules.h", import.meta.url), "utf8");
+  for (const r of LIMIT_ROWS) expect(rules).toContain(`"${r.rule}"`);
+  expect(LIMIT_ROWS.find((r) => r.rule === "R-VEL-01")?.value).toBe("45°/s");
+  expect(LIMIT_ROWS.filter((r) => r.placeholder).map((r) => r.rule)).toEqual(["R-HEAT-01", "R-PROX-01", "R-SNS-01"]);
+  const about = ABOUT.map(([, v]) => v).join(" ");
+  expect(about).toContain("refused by file permissions");
+  expect(about).not.toMatch(/security policy|after boot|before the network|pid/);
+  expect(SIM_STATEMENT).toBe("Simulation only: the arm, motors and sensors are simulated. Not a certified safety system.");
+});

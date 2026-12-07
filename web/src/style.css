@@ -10,8 +10,8 @@ body {
 .mono { font-family: var(--mono); }
 [hidden] { display: none !important; }   /* components toggle visibility with el.hidden */
 
-/* context/3 section 8: reduced motion. Nothing animates today (the arm jumps frame to frame and
-   the rein is drawn from state frames); this keeps later additions honest. */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+/* context/3 section 8: reduced motion, from Settings or the system (D-73, settings.ts sets
+   data-motion). The arm and the rein are slowed in Scene.ts; this keeps later CSS honest. */
+[data-motion="reduce"] *, [data-motion="reduce"] *::before, [data-motion="reduce"] *::after {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important;
 }

@@ -12,6 +12,7 @@ import type { TelemetryStore } from "../store";
 import { chain, toPx, type Joints } from "./geometry";
 import { describeObjects, labelSvg, layout, objectsSvg, targetLabel } from "./objects";
 import { growRein, reinSvg, startRein, type ReinState } from "../motif/rein";
+import { settings } from "../settings/settings";
 
 const W = 1280;
 const H = 640;
@@ -134,6 +135,8 @@ export class Scene {
   private hazardLayer!: SVGGElement;
   private rein: ReinState | null = null;
   private reinFor = "";
+  private drawnJ: number[] | null = null;   // Reduce motion: the pose last drawn, and when
+  private drawnAt = 0;
 
   constructor(store: TelemetryStore, opts: { resume: () => void; focusStop: () => void }) {
     this.store = store;
@@ -257,12 +260,21 @@ export class Scene {
     // the arm from the state frame; the objects from the host's table message (U-18): a
     // held object follows the gripper, and only the current target gets its name
     const table = s.table;
+    // Reduce motion (D-73): while a move runs, the arm is redrawn once a second, so it jumps
+    // instead of gliding; outside a move every frame is drawn. Both views use this pose.
+    const reduce = settings.effective().reduce;
+    const now = performance.now();
+    if (f && (!reduce || d.state !== "moving" || !this.drawnJ || now - this.drawnAt >= 1000)) {
+      this.drawnJ = f.j;
+      this.drawnAt = now;
+    }
+    const j = (this.drawnJ ?? f?.j) as Joints;
     if (f && this.show3d && this.arm3d) {
-      this.arm3d.update(f.j, table, dead, f.zone ?? null);
+      this.arm3d.update(j, table, dead, f.zone ?? null);
     }
     if (f) {
-      this.arm.draw(f.j, dead);
-      const placed = layout(table, f.j as Joints);
+      this.arm.draw(j, dead);
+      const placed = layout(table, j);
       this.objectsLayer.innerHTML = objectsSvg(placed, dead);
       this.labelLayer.innerHTML = labelSvg(targetLabel(placed, table), dead);
     } else {
@@ -283,7 +295,10 @@ export class Scene {
     } else if (this.rein) {
       growRein(this.rein, f);
     }
-    this.reinLayer.innerHTML = this.rein && !dead ? reinSvg(this.rein) : "";
+    // Reduce motion: the done strand is not grown on screen; it appears whole, from the same
+    // measured frames, once the move is no longer running (rule 3 still holds).
+    const shown = this.rein && reduce && d.state === "moving" ? { ...this.rein, done: this.rein.done.slice(0, 1) } : this.rein;
+    this.reinLayer.innerHTML = shown && !dead ? reinSvg(shown) : "";
     this.hazardLayer.innerHTML = hazardSvg(f, dead, d.rule);
 
     // Live from QNX

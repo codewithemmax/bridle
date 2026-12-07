@@ -48,6 +48,7 @@ class ClaudePlanner:
         self.client = client or anthropic.Anthropic(
             api_key=cfg.llm_key, max_retries=1, timeout=REQUEST_TIMEOUT_S)
         self.offline_reason = ""
+        self.last_counter = RefusalCounter()   # the last request's refusal counts, read by tools/eval_planner.py
 
     # -------------------------------------------------------------- API call
 
@@ -170,6 +171,7 @@ class ClaudePlanner:
         messages: list[dict[str, Any]] = [
             {"role": "user", "content": f"{listing}\n\nThe person says: {text}"}]
         counter = RefusalCounter()
+        self.last_counter = counter
         for _ in range(MAX_CALLS_PER_REQUEST):
             if self.meter.exhausted:
                 self.offline_reason = (f"the planner budget of ${self.meter.budget_usd:.2f} "

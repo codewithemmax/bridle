@@ -46,6 +46,7 @@ class Hub:
         self.heartbeat = Heartbeat(self.aiproxy) if heartbeat else None
         self.runner = Runner(self.aiproxy, lambda: self.paneld.last_state,
                              self._on_decision, self._on_chat)
+        self.runner.dry_run = cfg.dry_run
         self.table = self.runner.table          # U-18: held objects, from the gate's answers
         self.table.on_change = self._on_table
         self._table_tasks: set[asyncio.Task[None]] = set()

@@ -79,6 +79,7 @@ class Runner:
         self.on_decision = on_decision
         self.on_chat = on_chat
         self.table = table or Table()   # held objects, from the gate's answers only (U-18)
+        self.dry_run = True             # BRIDLE_DRYRUN=off turns the plan dry-run off (U-24 evaluation only)
 
     async def _emit(self, cb: Callable[..., object], *args: object) -> None:
         r = cb(*args)
@@ -146,6 +147,8 @@ class Runner:
         would; otherwise the PlanRej (or Timeout, Down), and nothing has been sent for real.
         The answer is advice: every real line is checked again when it is sent. Shown as a
         chat line, never as a decision, so it never looks like the arm moved."""
+        if not self.dry_run:
+            return None
         _sent, res = await self.link.plan([s.wire() for s in steps])
         if isinstance(res, (PlanOk, PlanRej)):
             await self.chat(dry_run_words(res, len(steps)), "system")

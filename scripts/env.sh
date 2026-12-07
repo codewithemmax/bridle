@@ -39,4 +39,4 @@ load_qnx_env() {
 
 # T-6.3a: `pidin -p NAME` exits 0 even when nothing matches, so test for the name in its output.
 # Prints a command for the VM's shell that succeeds only if a process called NAME is running.
-pidin_has() { printf '%s' "pidin -p $1 -F %N 2>/dev/null | grep -qE \"(^|/)$1\$\""; }
+pidin_has() { printf '%s' "pidin -p $1 -F %N 2>/dev/null | grep -qE \"(^|/)$1 *\$\""; }

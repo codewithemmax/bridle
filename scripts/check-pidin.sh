@@ -14,8 +14,8 @@ S
 cat > "$d/pidin" <<'S'
 #!/bin/sh
 # prints a header always; a process line for each name in $STUB_RUNNING that matches -p
-echo "                  name"
-for n in $STUB_RUNNING; do case "$n" in *"$2"*) echo "data/bridle/$n";; esac; done
+echo "name              "
+for n in $STUB_RUNNING; do case "$n" in *"$2"*) echo "$n           ";; esac; done
 exit 0
 S
 chmod +x "$d/ssh" "$d/pidin"

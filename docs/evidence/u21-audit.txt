@@ -1,0 +1,41 @@
+U-21 live check on the QNX VM, 2026-12-07 (simulation, QEMU, relative behaviour only)
+Stack: armsim, armgate (with h= chain), armwatch, supervisor, aiproxy, paneld deployed with scripts/deploy.sh; host app PLANNER=mock; health: vm, gate, data, planner all ok.
+
+A. T-6.3a, pidin_has on the real VM
+  armgate: running (exit 0) | armwatch: running (exit 0) | nosuchprog: not running (exit 1)
+  `pidin -p armgate -F "%N"` prints the header "name" and then "armgate" padded with spaces, so the pattern allows trailing spaces
+  (the first version did not and said "not running" for a running armgate; fixed, check-pidin.sh stub updated).
+  deploy.sh armsim armgate armwatch took 4.6 s in all (it used to wait 3 s per program).
+
+B. T-1.13, log directory ownership
+  With /data/var/log/bridle and gate.log.1 set back to root:root, restarting armgate left them gate:gate (chown before dropping root).
+  Not seen live: an actual rotation at 4 MB (gate.log was at about 1,400 records; the host test covers rotation with a 4 MB log).
+  Unexplained: on the very first deploy gate.log was left root-owned; the same code chowned it on every later start. Watch for it.
+
+C. Session sent through the host app: Resume, quick actions (bring the cup, rest: moves and grips allowed), Estop, a command while held
+  (R-WDG-02, a hold), a stale seq (R-SEQ-01 refusal) and a high-seq MOVE sent while held. No R-JL-01 refusal in the new chain:
+  the Red team run M01 answered needs_resume (the gate was held again by the time it ran). The log from before the chain (gate.log.1) has 24 refusals.
+
+D. Output
+== 1. Refresh from the VM (POST /api/audit/refresh)
+{"ok":true,"message":"fetched 1449 records from root@localhost"}
+== 2. The screen's data (GET /api/audit)
+  records 23828 | hashed and checked 1449 | before the chain 22379 | restart breaks [22380]
+  refused 26 | heartbeats hidden 23680 | dry runs 0
+  verified True | first_break None | latest hash d92d97031cb4e21f82867f9a1fd5457d4f31da5bdd989a9493e6afb2922d1562
+  newest rows:
+    22901 OK - HOLD ESTOP
+    22923 REJ R-WDG-02 HOLD MOVE seq=2941479212 j=-30.0,67.9,-105.5,-42.
+    23225 OK - HOLD RESUME
+    23540 OK - HOLD RESUME
+    23562 REJ R-SEQ-01 HOLD MOVE seq=9100 j=0,0,0,200 t=2000
+    23825 REJ R-WDG-02 HOLD MOVE seq=2941490000 j=0,0,0,200 t=2000
+== 3. Replay (POST /api/audit/replay)
+  Replayed 23827 decisions through validate.c: 23827 identical, 0 different; 0 old format, 1 chain-start marker(s), refused 26 dry runs 0
+== 4. Flip one byte in the copy (traces/audit/gate.log), then Check again
+  flipped one byte in line 404 of gate.log
+  verified False | first_break 22783 | [{'n': 22783, 'why': 'hash does not match the record and the one before it'}]
+  the screen says: Chain broken at record 22783
+  record 22783 is in gate.log.1+gate.log order; status: ['broken']
+== 5. Put the good copy back; Verified again
+  verified True first_break None

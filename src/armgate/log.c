@@ -59,7 +59,7 @@ static void make_dir(const char *path, mode_t mode)
 
 static void own(const char *path)
 {
-    if (chown(path, BRIDLE_UID_GATE, BRIDLE_UID_GATE) != 0 && errno != ENOENT && errno != EPERM) {
+    if (chown(path, BRIDLE_UID_GATE, BRIDLE_UID_GATE) != 0 && errno != ENOENT && (errno != EPERM || geteuid() == 0)) {
         fprintf(stderr, "armgate: chown %s: %s\n", path, strerror(errno));
     }
 }

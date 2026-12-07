@@ -1,0 +1,136 @@
+{
+ "date": "2026-12-07 16:48:05",
+ "start_status": "SENSORS profile=ideal temp: noise=0 sigma=0.30 delay=0 100ms drift=0 0.000 dist: noise=0 sigma=0.40 delay=0 100ms drift=0 0.000 (illustrative, not a specific sensor)",
+ "kettle_49.5": {
+  "true_c": 49.5,
+  "zone_flaps_60s": 56,
+  "zone_on_fraction": 0.014,
+  "stall_holds_during_flap_count": 7,
+  "moves_counted": 10,
+  "interrupted_by_stalls": 0,
+  "fault_restarts": 0,
+  "R-HEAT-01_refused_or_stopped": 0,
+  "completed": 0,
+  "false_stops": 0,
+  "other": [
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 49.0
+   },
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 49.4
+   },
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 49.9
+   },
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 49.8
+   },
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 49.6
+   },
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 49.5
+   },
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 49.5
+   },
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 49.3
+   },
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 49.7
+   },
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 49.7
+   }
+  ]
+ },
+ "kettle_50.5": {
+  "true_c": 50.5,
+  "zone_flaps_60s": 188,
+  "zone_on_fraction": 0.928,
+  "stall_holds_during_flap_count": 6,
+  "moves_counted": 10,
+  "interrupted_by_stalls": 0,
+  "fault_restarts": 0,
+  "R-HEAT-01_refused_or_stopped": 0,
+  "completed": 0,
+  "misses": 0,
+  "other": [
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 50.5
+   },
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 50.2
+   },
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 50.4
+   },
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 50.2
+   },
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 50.3
+   },
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 49.8
+   },
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 50.4
+   },
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 50.6
+   },
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 50.3
+   },
+   {
+    "result": "refused",
+    "rule": "R-VEL-01",
+    "reading": 50.3
+   }
+  ]
+ },
+ "stall_holds_total": 15,
+ "fault_restarts_total": 0,
+ "seconds": 280,
+ "end_status": "SENSORS profile=ideal temp: noise=0 sigma=0.30 delay=0 100ms drift=0 0.000 dist: noise=0 sigma=0.40 delay=0 100ms drift=0 0.000 (illustrative, not a specific sensor)"
+}

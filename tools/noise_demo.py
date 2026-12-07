@@ -175,9 +175,12 @@ class Demo:
         return {"result": "timeout"}
 
     async def go(self, target: tuple[float, ...], t_ms: int, tries: int = 4) -> dict[str, Any]:
-        """A setup move: retried after a stall."""
+        """A setup move: retried after a stall. Slow enough from wherever the arm really is
+        (at most 30 deg/s, below the gate's 45), so a setup move is never refused on speed."""
         r: dict[str, Any] = {}
         for _ in range(tries):
+            j = self.hub.runner.current_joints()
+            t_ms = max(t_ms, int(max(abs(a - b) for a, b in zip(j, target)) / 30.0 * 1000) + 500)
             r = await self.move(target, t_ms)
             if r["result"] in ("done",):
                 return r
@@ -293,6 +296,11 @@ class Demo:
         while len([t for t in trials if t["result"] != "interrupted"]) < n and len(trials) < n * 3:
             await self.sim(f"KETTLE temp={level}")
             await asyncio.sleep(6.0)
+            here = self.hub.runner.current_joints()
+            if max(abs(a - b) for a, b in zip(here, REST)) > 1.0:
+                trials.append({"result": "interrupted", "why": f"not at rest before the move: {here}"})
+                await self.go(REST, 3000)
+                continue
             r = await self.move(KETTLE_POSE, 3000)
             trials.append(r)
             await self.sim("KETTLE temp=21")

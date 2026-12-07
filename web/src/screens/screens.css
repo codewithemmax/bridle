@@ -94,3 +94,7 @@
   .timing { grid-template-columns: minmax(0, 1fr); }
   .rt-table th:nth-child(2), .rt-table td:nth-child(2) { display: none; }
 }
+
+/* Largest text (D-73): one column, and table headings may wrap, so nothing scrolls sideways. */
+[data-text="largest"] .timing, [data-text="largest"] .redteam { grid-template-columns: minmax(0, 1fr); }
+[data-text="largest"] .tm-table th, [data-text="largest"] .tm-table td { padding-left: 4px; padding-right: 4px; white-space: normal; overflow-wrap: anywhere; }

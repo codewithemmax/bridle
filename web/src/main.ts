@@ -1,5 +1,4 @@
-/* main.ts: wires the store, the WebSocket link and the shell. Screens other than the
-   console arrive in U-09 and U-10. */
+/* main.ts: wires the store, the WebSocket link, the shell and the screens. */
 import "./tokens.css";
 import "./style.css";
 import "./shell/shell.css";
@@ -16,21 +15,19 @@ import { Conversation } from "./console/Conversation";
 import { Connect } from "./screens/Connect";
 import { RedTeam } from "./screens/RedTeam";
 import { Timing } from "./screens/Timing";
+import { SettingsScreen } from "./screens/Settings";
 import "./screens/screens.css";
+import "./screens/settings.css";
+import { applyTo, settings } from "./settings/settings";
 
-/* High contrast (D-54): follows prefers-contrast: more; ?theme=hc forces it for testing. */
-const contrast = matchMedia("(prefers-contrast: more)");
-function applyTheme(): void {
-  const forced = new URLSearchParams(location.search).get("theme");
-  const hc = forced === "hc" || (forced !== "standard" && contrast.matches);
-  if (hc) document.documentElement.dataset.theme = "hc"; else delete document.documentElement.dataset.theme;
-}
-applyTheme();
+/* Text size, colours and motion (D-54, D-73): index.html set them before first paint; this
+   keeps them in step with the Settings screen and the system preferences. */
+applyTo(document.documentElement, settings.effective());
 
 const store = new TelemetryStore();
 const link = new Link(store);
 
-const stop = () => { link.send({ t: "estop" }); };
+const stop = () => { link.send({ t: "estop" }); conversation.cancelScan(); };
 let screen: Screen = (location.hash.slice(1) as Screen) in SCREEN_LABELS ? (location.hash.slice(1) as Screen) : "connect";   // D-59: Connect first; it opens the console when all four checks pass
 
 const top = new TopBar(store, { stop, go: (s) => show(s) });
@@ -59,6 +56,7 @@ interface Page { el: HTMLElement; show(): Promise<void> | void; hide(): void; }
 const connect = new Connect(store, () => show("console"));
 const pages: Partial<Record<Screen, Page>> = {
   connect, "red-team": new RedTeam(() => show("console"), () => { link.send({ t: "resume" }); }), timing: new Timing(),
+  settings: new SettingsScreen(store, () => show("console")),
 };
 let bootSeen = -1;
 
@@ -89,18 +87,20 @@ function render(): void {
   if (screen === "console") { scene.render(); decisions.render(); gate.render(); conversation.render(); }
   // Connect shows the boot log: re-render only when it grows, so focus is not lost each frame
   if (screen === "connect" && store.boot.length !== bootSeen) { bootSeen = store.boot.length; connect.render(); }
+  if (screen === "settings") (pages.settings as SettingsScreen).render();
 }
 
-/* Space is hold-to-talk on the console, unless focus is on a control Space already activates. */
+/* Space is the talk key on the console (hold, tap or one switch, from Settings), unless focus
+   is on a control Space already activates. */
 function spaceIsTalk(e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement | null;
   const busy = !!t && (["INPUT", "TEXTAREA", "BUTTON", "SELECT", "A"].includes(t.tagName) || t.isContentEditable);
   return e.key === " " && screen === "console" && !busy;
 }
-document.addEventListener("keyup", (e) => { if (spaceIsTalk(e)) { e.preventDefault(); conversation.stopTalk(); } });
+document.addEventListener("keyup", (e) => { if (spaceIsTalk(e)) { e.preventDefault(); conversation.releaseTalk(); } });
 
 document.addEventListener("keydown", (e) => {
-  if (spaceIsTalk(e)) { e.preventDefault(); if (!e.repeat) conversation.startTalk(); return; }
+  if (spaceIsTalk(e)) { e.preventDefault(); if (!e.repeat) conversation.pressTalk(); return; }
   const t = e.target as HTMLElement | null;
   const typing = !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
   const a = keyAction(e.key, typing);
@@ -112,6 +112,12 @@ document.addEventListener("keydown", (e) => {
 
 document.querySelector("#app")?.append(top.el, band.el, main);
 store.subscribe(render);
-contrast.addEventListener("change", () => { applyTheme(); scene.recolour(); render(); });
+let hcNow = settings.effective().hc;
+settings.subscribe(() => {
+  const e = settings.effective();
+  applyTo(document.documentElement, e);
+  if (e.hc !== hcNow) { hcNow = e.hc; scene.recolour(); }
+  render();
+});
 show(screen);
 link.start();

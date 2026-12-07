@@ -159,3 +159,10 @@ Lanes once U-03 works: C lane (U-04, U-05, U-12), host lane (U-06, U-07), web la
 - Inputs: D-72
 - Done when: scripts/test.sh passes; scripts/fuzz.sh 600 shows 0 crashes; live with PLANNER=mock "pass me the remote" is refused by the dry-run before the arm moves and replanned; one live plan where the dry-run ALLOW and the real run agree; slay armgate during dry-runs and the arm holds
 - Gates: G1 to G4, G6, G10, G11
+
+### U-20 Settings screen (upgrade 8)
+- Tasks: T-6.10
+- Files: web/index.html, web/src/settings/settings.ts, web/src/screens/Settings.ts, settings.css, screens.css; web/src/main.ts, console/Conversation.ts, Scene.ts, console.css, shell/shell.css, style.css; web/test/settings.test.ts, conversation.test.ts
+- Inputs: D-73, board 09
+- Done when: bun run build and bun test pass; scripts/test.sh passes from a clean clone; at Largest and in high contrast no screen scrolls sideways at 1280 px; no setting reaches the gate
+- Gates: G11

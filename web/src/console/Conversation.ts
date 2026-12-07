@@ -1,6 +1,6 @@
 /* Conversation.ts: the rail's lower half (context/3 sections 4, 5 and 8; boards 00 to 02).
-   Transcript (You, Claude, tool results with a 48 px rein glyph), hold-to-talk with Web Speech
-   (D-56), a typed fallback, spoken replies in Short mode, the four quick actions and the
+   Transcript (You, Claude, tool results with a 48 px rein glyph), talk with Web Speech (D-56;
+   hold, tap or one switch from Settings, D-73), a typed fallback, spoken replies Short or Detailed, the four quick actions and the
    planner switch with an inline confirmation (D-55). The browser only asks; armgate decides. */
 import { copyFor } from "../copy/gateSentences";
 import { actionWords, describe } from "../copy/describe";
@@ -8,6 +8,7 @@ import { reinGlyph } from "../motif/rein";
 import { icon } from "../shell/icons";
 import type { ConsoleState, Decision, TelemetryStore } from "../store";
 import type { Outbound } from "../ws";
+import { settings, type Spoken } from "../settings/settings";
 
 export type QuickId = "bring_cup" | "put_back" | "rest" | "stop_move";
 export const QUICK: { id: QuickId; label: string; icon: Parameters<typeof icon>[0] }[] = [
@@ -35,6 +36,20 @@ export function controlsFor(state: ConsoleState): Controls {
 /* Short mode (D-56): no rule IDs, no raw numbers in brackets. */
 export function spoken(text: string): string {
   return text.replace(/\s*\(?\bR-[A-Z]+-\d+\b\)?/g, "").replace(/\s+([.,])/g, "$1").replace(/\s{2,}/g, " ").trim();
+}
+
+/* Detailed mode (D-73): rule IDs are read out, "R-ZONE-02" -> "R zone zero two". Letter groups
+   with no vowel are spelled ("R-WDG-01" -> "R W D G zero one"). */
+const DIGITS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+export function ruleWords(id: string): string {
+  const m = /^R-([A-Z]+)-(\d+)$/.exec(id);
+  if (!m) return id;
+  const word = /[AEIOU]/.test(m[1]) ? m[1].toLowerCase() : m[1].split("").join(" ");
+  return `R ${word} ${m[2].split("").map((c) => DIGITS[Number(c)]).join(" ")}`;
+}
+export function spokenFor(text: string, mode: Spoken): string {
+  if (mode === "short") return spoken(text);
+  return text.replace(/\bR-[A-Z]+-\d+\b/g, ruleWords).replace(/[()]/g, "").replace(/\s{2,}/g, " ").trim();
 }
 
 export type Line =
@@ -82,6 +97,8 @@ export class Conversation {
   private lastLogKey = "";
   private spokenUpTo = Date.now();     // only speak what arrives after the page opened
   private lastState: ConsoleState | null = null;
+  private scan: { ids: QuickId[]; i: number; steps: number; timer: number } | null = null;   // one switch
+  private scanLive: HTMLElement;
 
   constructor(store: TelemetryStore, send: (m: Outbound) => boolean) {
     this.store = store;
@@ -109,13 +126,14 @@ export class Conversation {
     const talk = document.createElement("div");
     talk.className = "talk";
     talk.append(this.talkBtn, talkText);
-    this.talkBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); this.startTalk(); });
-    this.talkBtn.addEventListener("pointerup", () => this.stopTalk());
-    this.talkBtn.addEventListener("pointerleave", () => this.stopTalk());
+    // the voice mode from Settings decides what a press and a release do (pressTalk, releaseTalk)
+    this.talkBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); this.pressTalk(); });
+    this.talkBtn.addEventListener("pointerup", () => this.releaseTalk());
+    this.talkBtn.addEventListener("pointerleave", () => this.releaseTalk());
     this.talkBtn.addEventListener("keydown", (e) => {
-      if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); this.startTalk(); }
+      if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); if (!e.repeat) this.pressTalk(); }
     });
-    this.talkBtn.addEventListener("keyup", (e) => { if (e.key === " " || e.key === "Enter") this.stopTalk(); });
+    this.talkBtn.addEventListener("keyup", (e) => { if (e.key === " " || e.key === "Enter") { e.stopPropagation(); this.releaseTalk(); } });
 
     // typed requests always work when talk is allowed (D-56)
     this.form = document.createElement("form");
@@ -172,7 +190,10 @@ export class Conversation {
       this.planner.querySelector<HTMLButtonElement>(`[data-mode=${b.dataset.confirm === "yes" ? "permissive" : "normal"}]`)?.focus();
     });
 
-    this.el.append(this.log, talk, this.form, this.quick, this.planner, this.confirm);
+    this.scanLive = document.createElement("p");
+    this.scanLive.className = "visually-hidden";
+    this.scanLive.setAttribute("aria-live", "polite");
+    this.el.append(this.log, talk, this.scanLive, this.form, this.quick, this.planner, this.confirm);
     this.setupVoice();
   }
 
@@ -213,6 +234,52 @@ export class Conversation {
     this.render();
   }
 
+  /* Space or the talk button. Hold: talk while held. Tap: one press starts, the next sends.
+     One switch: the first press starts the highlight, the next picks the highlighted quick
+     action, which goes through the normal quick path to the gate. Esc is never used here. */
+  pressTalk(): void {
+    const mode = settings.get().voice;
+    if (mode === "switch") { if (this.scan) this.pick(); else this.startScan(); return; }
+    if (mode === "tap" && this.listening) { this.stopTalk(); return; }
+    this.startTalk();
+  }
+  releaseTalk(): void { if (settings.get().voice === "hold") this.stopTalk(); }
+
+  private startScan(): void {
+    const ids = QUICK.map((q) => q.id).filter((id) => controlsFor(this.store.derive().state).quick.has(id));
+    if (ids.length === 0) { this.announce(controlsFor(this.store.derive().state).reason + "."); return; }
+    this.scan = { ids, i: -1, steps: 0, timer: 0 };
+    this.step();
+  }
+  private step(): void {
+    const sc = this.scan;
+    if (!sc) return;
+    if (sc.steps >= sc.ids.length) { this.cancelScan(); this.announce("Stopped choosing. Nothing was sent."); return; }
+    sc.i = (sc.i + 1) % sc.ids.length;
+    sc.steps++;
+    const label = QUICK.find((q) => q.id === sc.ids[sc.i])?.label ?? "";
+    this.announce(label);
+    this.speak(label);
+    sc.timer = window.setTimeout(() => this.step(), 2500);
+    this.render();
+  }
+  private pick(): void {
+    const sc = this.scan;
+    if (!sc) return;
+    const id = sc.ids[sc.i];
+    this.cancelScan();
+    if (controlsFor(this.store.derive().state).quick.has(id)) this.send({ t: "quick", id });
+    else this.announce(controlsFor(this.store.derive().state).reason + ".");
+  }
+  /* Stop (Esc) and leaving one-switch mode end the highlight; nothing is sent. */
+  cancelScan(): void {
+    if (!this.scan) return;
+    clearTimeout(this.scan.timer);
+    this.scan = null;
+    this.render();
+  }
+  private announce(t: string): void { this.scanLive.textContent = t; }
+
   stopTalk(): void {
     if (!this.listening || !this.recog) return;
     this.recog.stop();                 // onend sends what was heard
@@ -224,7 +291,7 @@ export class Conversation {
 
   private speak(text: string): void {
     const synth = window.speechSynthesis;
-    const t = spoken(text);
+    const t = spokenFor(text, settings.get().spoken);
     if (!synth || !t || this.listening) return;
     const u = new SpeechSynthesisUtterance(t);
     u.lang = "en-GB";
@@ -245,7 +312,7 @@ export class Conversation {
     const newest = s.chats.length ? s.chats[s.chats.length - 1].at : 0;
     this.spokenUpTo = Math.max(this.spokenUpTo, newest);
     if (this.lastState !== null && d.state !== this.lastState && ["refused", "held", "fault"].includes(d.state)) {
-      this.speak(copyFor(d.state, d.rule).sentence);
+      this.speak(copyFor(d.state, d.rule).sentence + (d.rule ? ` ${d.rule}` : ""));
     }
     this.lastState = d.state;
 
@@ -259,15 +326,28 @@ export class Conversation {
         : lines.map((l) => this.line(l)).join("");
     }
 
-    // talk
-    const canTalk = c.talk && !!this.recog;
+    // talk, by voice mode (Settings)
+    const mode = settings.get().voice;
+    if (mode !== "switch" && this.scan) this.cancelScan();
+    const sc = this.scan;
+    const lit = sc ? sc.ids[sc.i] : null;
+    const set = (title: string, sub: string, label: string) => {
+      this.talkTitle.textContent = title; this.talkSub.textContent = sub; this.talkBtn.setAttribute("aria-label", label);
+    };
+    const canTalk = mode === "switch" ? c.quick.size > 0 : c.talk && !!this.recog;
     this.talkBtn.setAttribute("aria-disabled", String(!canTalk));
     this.talkBtn.classList.toggle("listening", this.listening);
-    this.talkBtn.setAttribute("aria-label", this.listening ? "Listening. Release to send" : "Hold to talk");
-    if (!c.talk) { this.talkTitle.textContent = "Talk is paused"; this.talkSub.textContent = c.reason; }
-    else if (this.listening) { this.talkTitle.textContent = "Listening"; this.talkSub.textContent = "Release Space to send."; }
-    else if (!this.recog || this.voiceNote) { this.talkTitle.textContent = "Type to talk"; this.talkSub.textContent = this.voiceNote; }
-    else { this.talkTitle.textContent = "Hold Space to talk"; this.talkSub.textContent = "Or hold this button. Replies are spoken."; }
+    if (mode === "switch") {
+      const name = QUICK.find((q) => q.id === lit)?.label ?? "";
+      if (sc) set("Choosing", `Press Space again for ${name}. Esc stops the arm.`, `Pick ${name}`);
+      else if (c.quick.size === 0) set("Switch is paused", c.reason, "One switch, paused");
+      else set("Press Space to choose", "Or press this button. It steps through the buttons below.", "Start choosing");
+    } else if (!c.talk) set("Talk is paused", c.reason, mode === "tap" ? "Tap to talk" : "Hold to talk");
+    else if (this.listening) set("Listening", mode === "tap" ? "Tap Space again to send." : "Release Space to send.",
+      mode === "tap" ? "Listening. Tap again to send" : "Listening. Release to send");
+    else if (!this.recog || this.voiceNote) set("Type to talk", this.voiceNote, "Talk");
+    else if (mode === "tap") set("Tap Space to talk", "Or tap this button, then tap again to send. Replies are spoken.", "Tap to talk");
+    else set("Hold Space to talk", "Or hold this button. Replies are spoken.", "Hold to talk");
     this.input.disabled = false;
     this.input.setAttribute("aria-disabled", String(!c.talk));
     this.form.classList.toggle("paused", !c.talk);
@@ -275,6 +355,7 @@ export class Conversation {
     // quick actions
     for (const b of this.quick.querySelectorAll<HTMLButtonElement>("button[data-quick]")) {
       const on = c.quick.has(b.dataset.quick as QuickId);
+      b.classList.toggle("scan-lit", b.dataset.quick === lit);
       b.setAttribute("aria-disabled", String(!on));
       if (on) b.removeAttribute("aria-describedby"); else b.setAttribute("aria-describedby", "quick-reason");
     }

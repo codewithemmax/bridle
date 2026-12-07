@@ -12,6 +12,8 @@ A person asks for help ("Bring me my cup"). Claude plans the moves and calls too
 
 The simulated table holds five objects (a cup, a spoon, a TV remote, a plate and a water jug), defined once in `scene/objects.yaml`. Claude is told what is on the table with every request and names objects ("the spoon"), and it can pick them up and put them down. Each step is still its own MOVE or GRIP line through the gate, which knows nothing about objects and checks only the geometry of each move. What the arm holds is simulation only: there is no contact physics and no object sensor. The host counts an object as held when the gate accepts a grip while the arm's last finished move ended at that object's grasp point, and as released when the gate accepts a release. The remote lies by her hand, so a fast move down onto it is refused (R-ZONE-02) and Claude has to slow down.
 
+The Settings screen (key 6) changes only this browser: text size, colours, reduce motion, how you start talking and how much is spoken. It shows the safety limits read-only from limits.h; nothing on it reaches the gate.
+
 Before a multi-step action (a skill, pick, put down, or a move that folds), the host asks armgate for a dry-run: the same `gate_check()` runs every step in order on a scratch copy of the gate state, assuming each allowed move arrives, so a step that would be refused is found before the arm moves. The dry-run is a prediction, not a promise (the arm can stall, a simulated sensor can stop a move, the state can change), and every real line is checked again when it is sent.
 
 ## Architecture

@@ -17,7 +17,7 @@ struct sim_ocb;
 #include "users.h"
 
 #define OCB_POOL 8
-#define SIM_STATE_MAX 160
+#define SIM_STATE_MAX 320   /* also the /dev/simnoise status line (U-23) */
 
 typedef struct sim_ocb {
     iofunc_ocb_t hdr; /* must be first */
@@ -26,7 +26,7 @@ typedef struct sim_ocb {
     char buf[SIM_STATE_MAX];
 } sim_ocb_t;
 
-typedef enum { DEV_MOTOR, DEV_STATE, DEV_BRAKE, DEV_SIMCTL, DEV_COUNT } dev_id_t;
+typedef enum { DEV_MOTOR, DEV_STATE, DEV_BRAKE, DEV_SIMCTL, DEV_SIMNOISE, DEV_COUNT } dev_id_t;
 
 static armsim_t *s_sim;
 static sim_ocb_t s_pool[OCB_POOL];
@@ -98,12 +98,21 @@ static int io_read(resmgr_context_t *ctp, io_read_t *msg, sim_ocb_t *ocb)
     if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) {
         return ENOSYS;
     }
-    if (ocb->hdr.attr != &s_attr[DEV_STATE]) {
+    int noise = ocb->hdr.attr == &s_attr[DEV_SIMNOISE];
+    if (ocb->hdr.attr != &s_attr[DEV_STATE] && !noise) {
         _IO_SET_READ_NBYTES(ctp, 0);
         return _RESMGR_NPARTS(0);
     }
     if (ocb->hdr.offset == 0) {
-        ocb->len = armsim_snapshot(s_sim, ocb->buf, sizeof(ocb->buf));
+        if (noise) {
+            if (pthread_mutex_lock(&s_sim->lock) != 0) {
+                return EIO;
+            }
+            ocb->len = armsim_simnoise_status(s_sim, ocb->buf, sizeof(ocb->buf));
+            (void)pthread_mutex_unlock(&s_sim->lock);
+        } else {
+            ocb->len = armsim_snapshot(s_sim, ocb->buf, sizeof(ocb->buf));
+        }
     }
     size_t off = (ocb->hdr.offset < (off_t)ocb->len) ? (size_t)ocb->hdr.offset : ocb->len;
     size_t n = ocb->len - off;
@@ -129,16 +138,32 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, sim_ocb_t *ocb)
         return status;
     }
     int simctl = ocb->hdr.attr == &s_attr[DEV_SIMCTL];
-    if ((!simctl && ocb->hdr.attr != &s_attr[DEV_BRAKE]) || (msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) {
+    int simnoise = ocb->hdr.attr == &s_attr[DEV_SIMNOISE];
+    if ((!simctl && !simnoise && ocb->hdr.attr != &s_attr[DEV_BRAKE]) || (msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) {
         return EBADF;
     }
     size_t n = (size_t)_IO_WRITE_GET_NBYTES(msg);
-    char line[64];
+    char line[96];
     size_t take = (n < sizeof(line) - 1u) ? n : sizeof(line) - 1u;
     if (resmgr_msgread(ctp, line, take, sizeof(msg->i)) != (ssize_t)take) {
         return EIO;
     }
     line[take] = '\0';
+    if (simnoise) { /* U-23 (D-77): sensor noise profile, root only (0600 root), never via paneld */
+        if (pthread_mutex_lock(&s_sim->lock) != 0) {
+            return EIO;
+        }
+        int rc = armsim_simnoise(s_sim, line);
+        (void)pthread_mutex_unlock(&s_sim->lock);
+        if (rc != 0) {
+            return EINVAL;
+        }
+        line[strcspn(line, "\r\n")] = '\0';
+        printf("armsim: simnoise %s\n", line);
+        (void)fflush(stdout);
+        _IO_SET_WRITE_NBYTES(ctp, (ssize_t)n);
+        return EOK;
+    }
     if (simctl) { /* S4 fault injection (operator only, 0600): KETTLE, FREEZE, UNFREEZE */
         if (pthread_mutex_lock(&s_sim->lock) != 0) {
             return EIO;
@@ -199,7 +224,10 @@ int armsim_resmgr_run(armsim_t *m)
     if (attach_one(dpp, "/dev/motor", DEV_MOTOR, 0600, BRIDLE_UID_GATE, &cf, &iof) == -1 ||
         attach_one(dpp, "/dev/motor/state", DEV_STATE, 0444, BRIDLE_UID_MOTOR, &cf, &iof) == -1 ||
         attach_one(dpp, "/dev/motor/brake", DEV_BRAKE, 0600, BRIDLE_UID_MONITOR, &cf, &iof) == -1 ||
-        attach_one(dpp, "/dev/simctl", DEV_SIMCTL, 0600, BRIDLE_UID_OPERATOR, &cf, &iof) == -1) {
+        attach_one(dpp, "/dev/simctl", DEV_SIMCTL, 0600, BRIDLE_UID_OPERATOR, &cf, &iof) == -1 ||
+        /* U-23 (D-77): root only. paneld (operator) cannot open it, so nothing on the network
+         * or the planner side can switch the noise; only an operator over ssh as root. */
+        attach_one(dpp, "/dev/simnoise", DEV_SIMNOISE, 0600, 0, &cf, &iof) == -1) {
         return -1;
     }
     resmgr_context_t *ctp = resmgr_context_alloc(dpp);

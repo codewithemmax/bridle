@@ -9,6 +9,7 @@ Checks:
   1  FREEZE under noise and under delay: HOLD with R-SNS-01, RESUME refused until trusted again
   2  a healthy noisy sensor for --healthy-s seconds: R-SNS-01 holds counted (want 0)
   3a 20 approach moves ending about 12 cm from her body point, IDEAL then REALISTIC: R-PROX-01 stops
+  4  the kettle part of 3 only (used to re-measure after D-78)
   3b kettle held at 49.5 and 50.5 C: zone flaps per 60 s, and 10 moves into the heat zone each
      (49.5: a refusal or stop is a false stop; 50.5: a move that completes is a miss)
 The noise profile is switched over ssh as root (/dev/simnoise); it is IDEAL again at the end.
@@ -336,6 +337,9 @@ async def main_async(a: argparse.Namespace) -> int:
             await d.go(REST, 3000)
             await d.check_prox("SENSORS profile=ideal", a.n_prox, out)
             await d.check_prox("SENSORS profile=realistic", a.n_prox, out)
+            await d.check_kettle(49.5, a.n_kettle, out)
+            await d.check_kettle(50.5, a.n_kettle, out)
+        if "4" in a.checks:                      # D-78 re-measure: the kettle only
             await d.check_kettle(49.5, a.n_kettle, out)
             await d.check_kettle(50.5, a.n_kettle, out)
         out["stall_holds_total"] = len(d.stalls)

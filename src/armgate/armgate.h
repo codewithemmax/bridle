@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "median3.h"
 #include "validate.h"
 
 /* Pose at start-up: yawed to her right, clear of her and the table. */
@@ -31,6 +32,8 @@ typedef struct { /* one simulated sensor as the gate sees it (S4) */
     uint32_t seq;
     float val;
     uint64_t changed_ms;
+    median3_t med;   /* D-78: zone and proximity decide on the median of the last three readings */
+    float filt;
 } armgate_sensor_t;
 
 typedef struct {

@@ -187,3 +187,10 @@ Lanes once U-03 works: C lane (U-04, U-05, U-12), host lane (U-06, U-07), web la
 - Inputs: D-77, D-62
 - Done when: scripts/test.sh passes; IDEAL bit-identical to armsim before U-23; scripts/build.sh armsim links; live counts in the evidence file; attack cases run in IDEAL and once in REALISTIC with the results reported
 - Gates: G1, G2, G5, G10
+
+### U-25 Median of 3 sensor readings (D-78)
+- Tasks: T-8.10
+- Files: src/common/median3.c, median3.h; src/armgate/hazard.c, armgate.h; tests/harness/median3_test.c; scripts/test.sh; tools/noise_demo.py; docs/evidence/u25-median3.txt
+- Inputs: D-77, D-78
+- Done when: median3_test passes; scripts/build.sh armgate links; H01 to H03 as expected in IDEAL; the kettle check re-measured with REALISTIC noise and reported before and after
+- Gates: G1, G2, G5, G10

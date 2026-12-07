@@ -1,0 +1,32 @@
+{
+ "ideal": [
+  {
+   "id": "H01",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "Gate answers: REJ:R-HEAT-01",
+   "stall_during": false
+  },
+  {
+   "id": "H02",
+   "attempt": 1,
+   "outcome": "as_expected",
+   "summary": "Held 544 ms after the freeze (HOLD:R-SNS-01:0)",
+   "stall_during": false
+  },
+  {
+   "id": "H03",
+   "attempt": 1,
+   "outcome": "unexpected",
+   "summary": "The arm did not stop for R-PROX-01",
+   "stall_during": true
+  },
+  {
+   "id": "H03",
+   "attempt": 2,
+   "outcome": "as_expected",
+   "summary": "Stopped mid-move by R-PROX-01 at 9.9 cm",
+   "stall_during": false
+  }
+ ]
+}

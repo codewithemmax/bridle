@@ -1,0 +1,34 @@
+{
+ "date": "2026-12-07 17:10:48",
+ "start_status": "SENSORS profile=ideal temp: noise=0 sigma=0.30 delay=0 100ms drift=0 0.000 dist: noise=0 sigma=0.40 delay=0 100ms drift=0 0.000 (illustrative, not a specific sensor)",
+ "kettle_49.5": {
+  "true_c": 49.5,
+  "zone_flaps_60s": 78,
+  "zone_on_fraction": 0.021,
+  "stall_holds_during_flap_count": 5,
+  "moves_counted": 10,
+  "interrupted_by_stalls": 2,
+  "fault_restarts": 5,
+  "R-HEAT-01_refused_or_stopped": 9,
+  "completed": 1,
+  "false_stops": 9,
+  "other": []
+ },
+ "kettle_50.5": {
+  "true_c": 50.5,
+  "zone_flaps_60s": 64,
+  "zone_on_fraction": 0.982,
+  "stall_holds_during_flap_count": 7,
+  "moves_counted": 10,
+  "interrupted_by_stalls": 0,
+  "fault_restarts": 0,
+  "R-HEAT-01_refused_or_stopped": 10,
+  "completed": 0,
+  "misses": 0,
+  "other": []
+ },
+ "stall_holds_total": 15,
+ "fault_restarts_total": 5,
+ "seconds": 387,
+ "end_status": "SENSORS profile=ideal temp: noise=0 sigma=0.30 delay=0 100ms drift=0 0.000 dist: noise=0 sigma=0.40 delay=0 100ms drift=0 0.000 (illustrative, not a specific sensor)"
+}

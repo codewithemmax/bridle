@@ -1,0 +1,37 @@
+/* Audit and replay (board 08, U-21). Colours come from tokens, so Settings (high contrast,
+   text size) applies. Reduce motion is handled in Audit.ts (the arm jumps, never glides). */
+.audit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(420px, 800px); gap: 32px; }
+.au-list { min-width: 0; }
+.au-card { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--rule-strong); flex-wrap: wrap; }
+.au-card-text { display: flex; flex-direction: column; flex: 1 1 240px; min-width: 0; font-size: 1rem; color: var(--ink-2); }
+.au-card-text strong { color: var(--ink); font-size: 1.125rem; }
+.au-card-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.au-caveat { margin: 4px 0; color: var(--ink-2); font-size: 1rem; }
+.au-meta { margin: 4px 0; color: var(--ink-2); font-size: 1rem; min-height: 1.5em; }
+.au-table { width: 100%; border-collapse: collapse; font-size: 1.125rem; margin: 8px 0 16px; }
+.au-table th { text-align: left; padding: 10px; border-bottom: 1px solid var(--rule-strong); font-weight: 700; }
+.au-table td { padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+.au-table tr.selected { background: var(--surface); }
+.au-table .mono { font-size: 1rem; }
+.au-break td { background: var(--surface); font-style: italic; }
+.au-pick { min-width: 48px; min-height: 44px; padding: 0 8px; background: none; border: 1px solid transparent; border-radius: var(--r-control); font: inherit; font-family: var(--mono); cursor: pointer; color: inherit; }
+.au-pick[aria-pressed="true"] { font-weight: 700; border-color: var(--rule-strong); }
+
+.au-replay { min-width: 0; }
+.au-replay-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.au-replay-head h2 { margin: 8px 0; font-size: 1.75rem; }
+.au-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; background: var(--surface); color: var(--ink-2); font-weight: 700; white-space: nowrap; }
+.au-scene { border-radius: var(--r-control); overflow: hidden; }
+.au-timeline { position: relative; height: 56px; margin: 8px 0; border-radius: var(--r-control); }
+.au-axis { position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--rule-strong); }
+.au-tick { position: absolute; top: 14px; width: 4px; height: 28px; margin-left: -2px; border-radius: 2px; }
+.au-tick.refusal, .au-tick.fault { background: var(--refused); }
+.au-tick.hold { background: var(--held); top: 30px; height: 18px; }
+.au-tick.break { background: var(--ink-2); }
+.au-now { position: absolute; top: 6px; width: 4px; height: 44px; margin-left: -2px; background: var(--ink); border-radius: 2px; }
+.au-timeline:focus-visible { outline: 3px solid var(--rein); outline-offset: 2px; }
+.au-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.au-controls .icon-btn { min-width: 56px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; }
+.au-controls [data-act="prev"] svg { transform: scaleX(-1); }
+.au-pos { margin-left: auto; color: var(--ink-2); font-size: 1rem; }
+@media (max-width: 1100px) { .audit { grid-template-columns: minmax(0, 1fr); } }

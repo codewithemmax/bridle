@@ -6,9 +6,9 @@ import { ArmView3D } from "./ArmView3D";
 import * as THREE from "three";
 import roomSvg from "../assets/room.svg?raw";
 import { copyFor, RULES } from "../copy/gateSentences";
-import { EVENT_WORDS, shortSeq } from "../copy/describe";
+import { describe, EVENT_WORDS, shortSeq } from "../copy/describe";
 import { icon } from "../shell/icons";
-import type { TelemetryStore } from "../store";
+import type { Decision, TelemetryStore } from "../store";
 import { chain, toPx, type Joints } from "./geometry";
 import { describeObjects, labelSvg, layout, objectsSvg, targetLabel } from "./objects";
 import { growRein, reinSvg, startRein, type ReinState } from "../motif/rein";
@@ -109,6 +109,9 @@ class ArmView {
   }
 }
 
+/* One record of the audit log, for the replay mode (U-21, D-74). */
+export interface ReplayFrame { j: Joints; decision: Decision | null; position: string; }
+
 export class Scene {
   readonly el: HTMLElement;
   private store: TelemetryStore;
@@ -137,8 +140,12 @@ export class Scene {
   private reinFor = "";
   private drawnJ: number[] | null = null;   // Reduce motion: the pose last drawn, and when
   private drawnAt = 0;
+  private replayMode = false;
 
-  constructor(store: TelemetryStore, opts: { resume: () => void; focusStop: () => void }) {
+  /* replay: true makes this a replay scene (U-21). It is given its own private store and is
+     drawn only through showReplay(): it never reads the live feed and never moves the arm. */
+  constructor(store: TelemetryStore, opts: { resume: () => void; focusStop: () => void; replay?: boolean }) {
+    this.replayMode = opts.replay === true;
     this.store = store;
     this.focusStop = opts.focusStop;
     this.el = document.createElement("section");
@@ -250,7 +257,47 @@ export class Scene {
     this.render();
   }
 
+  /* Replay mode: draw one logged record. The log holds the joints the gate held and the move it
+     was asked for, not the arm's path, so only the asked strand is drawn: never a "done" strand
+     (context/3 rule 3). The sentence is the gate's own for that rule. */
+  showReplay(f: ReplayFrame): void {
+    if (!this.replayMode) return;
+    this.arm.draw(f.j, false);
+    if (f.j && this.show3d && this.arm3d) this.arm3d.update(f.j, this.store.table, false, null);
+    this.objectsLayer.innerHTML = "";
+    this.labelLayer.innerHTML = "";
+    this.hazardLayer.innerHTML = "";
+    const rein = f.decision ? startRein(f.decision, f.j) : null;
+    this.reinLayer.innerHTML = rein ? reinSvg(rein, "Asked") : "";
+    this.live.innerHTML = `<span class="live-mark off" aria-hidden="true"></span><strong>Replay, not live</strong> ${f.position}`;
+    this.said.textContent = "";
+    this.request.textContent = "";
+    const esc = (t: string) => t.replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[ch] as string));
+    const d = f.decision;
+    let chip = "Ready", tone: string = "neutral", sentence = "Pick a record.", icn: "check" | "cross" | "pause" | "clock" = "clock";
+    let detail = "";
+    if (d) {
+      const w = describe(d);
+      if (d.verdict === "REJ") {
+        const c = copyFor(RULES[d.rule ?? ""]?.chip === "Held" ? "held" : "refused", d.rule);
+        chip = c.chip; tone = c.tone; sentence = c.sentence; icn = c.icon === "pause" ? "pause" : "cross";
+        const msg = d.reply.match(/msg="([^"]*)"/)?.[1] ?? "";
+        detail = `<span class="mono">${esc(d.rule ?? "")}</span>${msg ? " · " + esc(msg) : ""}`;
+      } else {
+        chip = "Allowed"; tone = "allowed"; sentence = w.text; icn = "check";
+        detail = `Allowed by the gate${d.seq !== null ? ` · move ${shortSeq(d.seq)}` : ""} · the log records the command, not the arm's path`;
+      }
+    }
+    this.chip.className = `chip tone-${tone}`;
+    this.chip.innerHTML = `${icon(icn, 18)}<span>${chip}</span>`;
+    this.sentence.textContent = sentence;
+    this.detail.innerHTML = detail;
+    (this.action.parentElement as HTMLElement).hidden = true;
+    this.pic.setAttribute("aria-label", `Replay of a logged record, not live. ${chip}: ${sentence}`);
+  }
+
   render(): void {
+    if (this.replayMode) return;                     // a replay scene is drawn by showReplay() only
     const s = this.store;
     const d = s.derive();
     const c = copyFor(d.state, d.rule);

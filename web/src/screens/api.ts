@@ -20,7 +20,12 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
   return (await r.json()) as T;
 }
 
+import type { AuditView, ReplayResult } from "./auditModel";
+
 export const api = {
+  audit: (before?: number) => json<AuditView>(`/api/audit?limit=200${before ? `&before=${before}` : ""}`),
+  auditRefresh: () => json<{ ok: boolean; message?: string; error?: string }>("/api/audit/refresh", { method: "POST" }),
+  auditReplay: () => json<ReplayResult>("/api/audit/replay", { method: "POST" }),
   health: () => json<Health>("/api/health"),
   attacks: () => json<Case[]>("/api/attacks"),
   run: (id: string) => json<RunResult>(`/api/attacks/${encodeURIComponent(id)}/run`, { method: "POST" }),

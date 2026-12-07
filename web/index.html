@@ -4,6 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Bridle</title>
+    <script>
+      /* Before first paint: a copy of parse + effective + applyTo in src/settings/settings.ts. */
+      try {
+        var s = JSON.parse(localStorage.getItem("bridle.settings.v1") || "{}") || {};
+        var d = document.documentElement, t = new URLSearchParams(location.search).get("theme");
+        var m = function (q) { return matchMedia(q).matches; };
+        if (s.text === "large" || s.text === "largest") d.dataset.text = s.text;
+        if (t === "hc" || (t !== "standard" && (s.colours === "hc" || (s.colours !== "standard" && m("(prefers-contrast: more)"))))) d.dataset.theme = "hc";
+        if (s.motion === "reduce" || (s.motion !== "full" && m("(prefers-reduced-motion: reduce)"))) d.dataset.motion = "reduce";
+      } catch (e) { /* defaults */ }
+    </script>
   </head>
   <body>
     <div id="app"></div>

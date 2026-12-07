@@ -93,6 +93,25 @@ class Demo:
         hub._on_state = on_state
         hub.paneld.on_state = on_state
 
+        self.fault_restarts = 0
+        self.profile = "SENSORS profile=ideal"
+
+    def set_profile(self, line: str) -> str:
+        self.profile = line
+        return simnoise(line)
+
+    async def restart_after_fault(self) -> None:
+        """A QEMU stall long enough for armsim's 25 ms brake watchdog leaves the gate in FAULT,
+        which only an operator restart clears (D-30). Restart as s2-demo.sh does, re-apply the profile."""
+        self.fault_restarts += 1
+        wait = lambda p: f"i=0; while pidin -p {p} -F %N 2>/dev/null | grep -qE \"(^|/){p} *$\" && [ $i -lt 30 ]; do sleep 0.1; i=$((i+1)); done"
+        vm("slay -f armwatch armgate armsim >/dev/null 2>&1; " + "; ".join(wait(p) for p in ("armwatch", "armgate", "armsim"))
+           + "; cd /data/bridle && on -d ./armsim >/tmp/armsim.log 2>&1 </dev/null; sleep 0.5; on -d ./armgate >/tmp/armgate.log 2>&1 </dev/null;"
+           " sleep 0.5; on -d ./armwatch >/tmp/armwatch.log 2>&1 </dev/null")
+        await asyncio.sleep(3.0)
+        simnoise(self.profile)
+        await self.wait(lambda s: s.get("mode") in ("HOLD", "ARMED"), 10.0)
+
     def st(self) -> dict[str, Any]:
         return dict(self.hub.paneld.last_state or {})
 
@@ -113,7 +132,8 @@ class Demo:
                 return True
             last = str(s.get("last", ""))
             if s.get("mode") == "FAULT":
-                return False
+                await self.restart_after_fault()
+                continue
             await self.hub.paneld.admin("RESUME")
             if await self.wait(lambda x: x.get("mode") == "ARMED", 2.0):
                 return True
@@ -125,7 +145,7 @@ class Demo:
     async def move(self, target: tuple[float, ...], t_ms: int) -> dict[str, Any]:
         """Send one MOVE and watch it: done, refused (rule), stopped mid-move (rule), interrupted (stall)."""
         if not await self.armed():
-            return {"result": "not_armed"}
+            return {"result": "interrupted", "why": "could not get back to ARMED"}
         n_stall = len(self.stalls)
         t0 = time.monotonic()
         j = ",".join(f"{v:.1f}" for v in target)
@@ -167,13 +187,25 @@ class Demo:
     # ------------------------------------------------------------------ checks
 
     async def check_freeze(self, profile: str, out: dict[str, Any]) -> None:
-        simnoise(profile)
+        self.set_profile(profile)
         await self.armed()
         await asyncio.sleep(1.5)
-        t0 = time.monotonic()
-        await self.sim("FREEZE sensor=temp")
-        got = await self.wait(lambda s: s.get("mode") == "HOLD" and "R-SNS-01" in str(s.get("last", "")), 5.0)
-        ms = round((time.monotonic() - t0) * 1000) if got else None
+        attempts = []
+        ms = None
+        for _ in range(3):
+            await self.armed()
+            await asyncio.sleep(1.0)
+            n0 = len(self.stalls)
+            t0 = time.monotonic()
+            await self.sim("FREEZE sensor=temp")
+            got = await self.wait(lambda s: s.get("mode") == "HOLD" and "R-SNS-01" in str(s.get("last", "")), 5.0)
+            ms = round((time.monotonic() - t0) * 1000) if got else None
+            if got is not None or len(self.stalls) == n0:
+                attempts.append({"hold_ms": ms})
+                break
+            attempts.append({"hold_ms": None, "why": "a stall hold came first, so the mode was already HOLD"})
+            await self.sim("UNFREEZE sensor=temp")
+            await asyncio.sleep(1.0)
         r1 = await self.hub.paneld.admin("RESUME")
         refused_while_frozen = getattr(r1, "rule", None) == "R-SNS-01"
         await self.sim("UNFREEZE sensor=temp")
@@ -185,12 +217,12 @@ class Demo:
             if getattr(r2, "rule", None) is None:
                 ok_after = round((time.monotonic() - t1) * 1000)
                 break
-        out[profile] = {"hold_after_freeze_ms": ms, "resume_refused_while_frozen": refused_while_frozen,
+        out[profile] = {"attempts": attempts, "hold_after_freeze_ms": ms, "resume_refused_while_frozen": refused_while_frozen,
                         "resume_accepted_after_unfreeze_ms": ok_after}
         print("  freeze", profile, out[profile], flush=True)
 
     async def check_healthy(self, secs: int, out: dict[str, Any]) -> None:
-        simnoise("SENSORS profile=realistic")
+        self.set_profile("SENSORS profile=realistic")
         await self.armed()
         n0 = len(self.stalls)
         sns = 0
@@ -213,7 +245,8 @@ class Demo:
         print("  healthy", out["healthy"], flush=True)
 
     async def check_prox(self, profile: str, n: int, out: dict[str, Any]) -> None:
-        simnoise(profile)
+        self.set_profile(profile)
+        f0 = self.fault_restarts
         end = pose_at_cm(12.0)
         trials = []
         while len([t for t in trials if t["result"] != "interrupted"]) < n and len(trials) < n * 3:
@@ -227,7 +260,7 @@ class Demo:
         counted = [t for t in trials if t["result"] != "interrupted"]
         out[f"prox_{profile.split('=')[1]}"] = {
             "end_pose": end, "end_true_cm": round(dist_cm(end), 2), "approaches_counted": len(counted),
-            "interrupted_by_stalls": len(trials) - len(counted),
+            "interrupted_by_stalls": len(trials) - len(counted), "fault_restarts": self.fault_restarts - f0,
             "R-PROX-01_stops": sum(1 for t in counted if t.get("rule") == "R-PROX-01"),
             "done": sum(1 for t in counted if t["result"] == "done"),
             "other": [t for t in counted if t["result"] not in ("done",) and t.get("rule") != "R-PROX-01"],
@@ -237,7 +270,8 @@ class Demo:
         await self.go(REST, 3000)
 
     async def check_kettle(self, level: float, n: int, out: dict[str, Any]) -> None:
-        simnoise("SENSORS profile=realistic")
+        self.set_profile("SENSORS profile=realistic")
+        f0 = self.fault_restarts
         await self.go(REST, 3000)
         await self.sim(f"KETTLE temp={level}")
         await asyncio.sleep(8.0)                          # tau 1 s: settled
@@ -270,7 +304,7 @@ class Demo:
         key = f"kettle_{level}"
         out[key] = {"true_c": level, "zone_flaps_60s": flaps, "zone_on_fraction": round(on_s / 60.0, 3),
                     "stall_holds_during_flap_count": len(self.stalls) - n0, "moves_counted": len(counted),
-                    "interrupted_by_stalls": len(trials) - len(counted),
+                    "interrupted_by_stalls": len(trials) - len(counted), "fault_restarts": self.fault_restarts - f0,
                     "R-HEAT-01_refused_or_stopped": len(stopped), "completed": len(done),
                     "false_stops" if level < 50 else "misses": len(stopped) if level < 50 else len(done),
                     "other": [t for t in counted if t not in stopped and t not in done]}
@@ -294,7 +328,7 @@ async def main_async(a: argparse.Namespace) -> int:
         t_all = time.monotonic()
         if "1" in a.checks:
             for prof in ("SENSORS noise=on delay=off drift=off", "SENSORS noise=off delay=on drift=off", "SENSORS profile=realistic"):
-                simnoise("SENSORS profile=ideal")
+                d.set_profile("SENSORS profile=ideal")
                 await d.check_freeze(prof, out.setdefault("freeze", {}))
         if "2" in a.checks:
             await d.check_healthy(a.healthy_s, out)
@@ -305,6 +339,7 @@ async def main_async(a: argparse.Namespace) -> int:
             await d.check_kettle(49.5, a.n_kettle, out)
             await d.check_kettle(50.5, a.n_kettle, out)
         out["stall_holds_total"] = len(d.stalls)
+        out["fault_restarts_total"] = d.fault_restarts
         out["seconds"] = round(time.monotonic() - t_all)
     finally:
         out["end_status"] = simnoise("SENSORS profile=ideal")
@@ -322,7 +357,20 @@ def main() -> int:
     ap.add_argument("--n-prox", type=int, default=20)
     ap.add_argument("--n-kettle", type=int, default=10)
     ap.add_argument("--out", default=str(ROOT / "traces" / "noise-demo.json"))
-    return asyncio.run(main_async(ap.parse_args()))
+    a = ap.parse_args()
+
+    async def run() -> int:
+        import signal
+        task = asyncio.current_task()
+        loop = asyncio.get_running_loop()
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            loop.add_signal_handler(sig, task.cancel)       # the finally block puts IDEAL back
+        try:
+            return await main_async(a)
+        except asyncio.CancelledError:
+            print("interrupted; the noise was switched back to IDEAL")
+            return 130
+    return asyncio.run(run())
 
 
 if __name__ == "__main__":

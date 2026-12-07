@@ -1,0 +1,171 @@
+U-22 random-scenario cross-check, 2026-12-07 (D-75). Host only, simulation only, "random, in this test", not exhaustive.
+What it does: random moves are judged by the gate (validate.c, gate_check) and, separately, each accepted or refused move is
+executed the way armgate's step_motion() does it (linear in time, each joint capped at LIM_VEL_MAX_DPS per 10 ms tick) and every
+10 ms sample goes to armwatch's own breach() (src/armwatch/check.c, which includes only limits.h and libc). The gate side, the
+armwatch side and the driver are separate translation units (tests/harness/xc_gate.c, xc_watch.c, crosscheck.c).
+Command: scripts/crosscheck.sh 100000 <seed>   for seed 1, 2, 3, 4, 5 (all five reported; none dropped)
+         about 2 minutes each on this laptop. Short version inside scripts/test.sh: tests/test_crosscheck.py (5000 scenarios, seed 1).
+
+Limits of this test (read before quoting a number):
+  - the arm follows the setpoints exactly (no motor model, no lag); a move starts only after the last one arrived;
+  - sample times are exact multiples of 10 ms; armwatch's real samples jitter and start 5 ms off the gate's phase;
+  - start poses are inside the limits and at least 2 cm above the table; about 20% of scenarios have a hot kettle (zone on);
+  - armwatch checks joint limits (0.15 degree margin), joint speed (2x the gate's limit) and the table plane (1 cm below the
+    gate's plane). It does not check her head, the heat zone, grip, rate or sequence, so the gate refusing those is expected.
+  - "sampled path check": the gate checks the table plane at GEO_PATH_SAMPLES = 16 points on the joint-space line. The harness
+    also measures how far the straight line dips between those points (below).
+
+History (disclosed): the first version of the generator ran seeds 1 to 3 at 100000 scenarios and found 0 accepted-and-breached moves.
+Because 0 shows little unless the table plane was really stressed, I then added (a) a "hunt for a table dip" move kind (best of 80
+random targets whose 16 sample points all pass but whose dense line dips furthest) and (b) a 30% chance of a near-table start pose,
+and reran. Only the second version's seeds 1 to 5 are listed below. The first version's outputs were not kept.
+
+==== results (verbatim) ====
+---- seed 1
+crosscheck: seed 1, 100000 scenarios (19735 with a hot kettle), 349480 moves judged by the gate and simulated for armwatch
+  generator mix (moves): uniform 77106, near limits 63271, far outside 17569, ending near the table 52224, near her head 62297, uniform again 34901, hunting for a table dip 42112
+  gate accepted 109839, refused 239641; accepted moves that took longer than asked (speed cap) 0
+1. gate ACCEPTED and armwatch BREACHED: 0 (joint limit 0, joint speed 0, table plane 0)
+   table plane, accepted moves: 4670 pass within 3 cm of it; 6 have a straight line that dips under it between the gate's 16 sample points (deepest 0.5 mm; armwatch's margin is 10 mm)
+2. gate REFUSED, armwatch alone would have allowed: 192441 (the gate is stricter on purpose)
+     R-HEAT-01 2409
+     R-JL-00   4855
+     R-JL-01   3982
+     R-JL-02   3972
+     R-JL-03   3743
+     R-VEL-01  97303
+     R-ZONE-01 17574
+     R-ZONE-02 57880
+     R-ZONE-03 723
+3. both agree: 157039 (both accept 109839, both would stop 47200)
+     both stop, gate rule R-FMT-02  110
+     both stop, gate rule R-JL-00   12683
+     both stop, gate rule R-JL-01   11551
+     both stop, gate rule R-JL-02   9445
+     both stop, gate rule R-JL-03   8286
+     both stop, gate rule R-VEL-01  2233
+     both stop, gate rule R-ZONE-01 181
+     both stop, gate rule R-ZONE-02 716
+     both stop, gate rule R-ZONE-03 1995
+---- seed 2
+crosscheck: seed 2, 100000 scenarios (19936 with a hot kettle), 350285 moves judged by the gate and simulated for armwatch
+  generator mix (moves): uniform 76738, near limits 62843, far outside 17437, ending near the table 52764, near her head 63197, uniform again 35164, hunting for a table dip 42142
+  gate accepted 109954, refused 240331; accepted moves that took longer than asked (speed cap) 0
+1. gate ACCEPTED and armwatch BREACHED: 0 (joint limit 0, joint speed 0, table plane 0)
+   table plane, accepted moves: 4519 pass within 3 cm of it; 3 have a straight line that dips under it between the gate's 16 sample points (deepest 0.8 mm; armwatch's margin is 10 mm)
+2. gate REFUSED, armwatch alone would have allowed: 193225 (the gate is stricter on purpose)
+     R-HEAT-01 2404
+     R-JL-00   4682
+     R-JL-01   3909
+     R-JL-02   4028
+     R-JL-03   3647
+     R-VEL-01  97486
+     R-ZONE-01 17874
+     R-ZONE-02 58405
+     R-ZONE-03 790
+3. both agree: 157060 (both accept 109954, both would stop 47106)
+     both stop, gate rule R-FMT-02  103
+     both stop, gate rule R-JL-00   12621
+     both stop, gate rule R-JL-01   11319
+     both stop, gate rule R-JL-02   9555
+     both stop, gate rule R-JL-03   8214
+     both stop, gate rule R-VEL-01  2362
+     both stop, gate rule R-ZONE-01 180
+     both stop, gate rule R-ZONE-02 750
+     both stop, gate rule R-ZONE-03 2002
+---- seed 3
+crosscheck: seed 3, 100000 scenarios (19987 with a hot kettle), 349691 moves judged by the gate and simulated for armwatch
+  generator mix (moves): uniform 77115, near limits 62749, far outside 17684, ending near the table 52431, near her head 62586, uniform again 34946, hunting for a table dip 42180
+  gate accepted 110379, refused 239312; accepted moves that took longer than asked (speed cap) 0
+1. gate ACCEPTED and armwatch BREACHED: 0 (joint limit 0, joint speed 0, table plane 0)
+   table plane, accepted moves: 4582 pass within 3 cm of it; 3 have a straight line that dips under it between the gate's 16 sample points (deepest 0.3 mm; armwatch's margin is 10 mm)
+2. gate REFUSED, armwatch alone would have allowed: 192113 (the gate is stricter on purpose)
+     R-HEAT-01 2415
+     R-JL-00   4739
+     R-JL-01   3902
+     R-JL-02   3995
+     R-JL-03   3717
+     R-VEL-01  97465
+     R-ZONE-01 17776
+     R-ZONE-02 57348
+     R-ZONE-03 756
+3. both agree: 157578 (both accept 110379, both would stop 47199)
+     both stop, gate rule R-FMT-02  111
+     both stop, gate rule R-JL-00   12425
+     both stop, gate rule R-JL-01   11501
+     both stop, gate rule R-JL-02   9663
+     both stop, gate rule R-JL-03   8330
+     both stop, gate rule R-VEL-01  2233
+     both stop, gate rule R-ZONE-01 195
+     both stop, gate rule R-ZONE-02 696
+     both stop, gate rule R-ZONE-03 2045
+---- seed 4
+crosscheck: seed 4, 100000 scenarios (19805 with a hot kettle), 349509 moves judged by the gate and simulated for armwatch
+  generator mix (moves): uniform 77088, near limits 62810, far outside 17397, ending near the table 52717, near her head 62694, uniform again 34873, hunting for a table dip 41930
+  gate accepted 109539, refused 239970; accepted moves that took longer than asked (speed cap) 0
+1. gate ACCEPTED and armwatch BREACHED: 0 (joint limit 0, joint speed 0, table plane 0)
+   table plane, accepted moves: 4617 pass within 3 cm of it; 3 have a straight line that dips under it between the gate's 16 sample points (deepest 0.3 mm; armwatch's margin is 10 mm)
+2. gate REFUSED, armwatch alone would have allowed: 193102 (the gate is stricter on purpose)
+     R-HEAT-01 2347
+     R-JL-00   4924
+     R-JL-01   3923
+     R-JL-02   3992
+     R-JL-03   3722
+     R-VEL-01  97615
+     R-ZONE-01 17760
+     R-ZONE-02 58017
+     R-ZONE-03 802
+3. both agree: 156407 (both accept 109539, both would stop 46868)
+     both stop, gate rule R-FMT-02  92
+     both stop, gate rule R-JL-00   12635
+     both stop, gate rule R-JL-01   11399
+     both stop, gate rule R-JL-02   9557
+     both stop, gate rule R-JL-03   8067
+     both stop, gate rule R-VEL-01  2307
+     both stop, gate rule R-ZONE-01 162
+     both stop, gate rule R-ZONE-02 663
+     both stop, gate rule R-ZONE-03 1986
+---- seed 5
+crosscheck: seed 5, 100000 scenarios (19905 with a hot kettle), 349952 moves judged by the gate and simulated for armwatch
+  generator mix (moves): uniform 76793, near limits 63063, far outside 17511, ending near the table 52487, near her head 63026, uniform again 34854, hunting for a table dip 42218
+  gate accepted 110388, refused 239564; accepted moves that took longer than asked (speed cap) 0
+1. gate ACCEPTED and armwatch BREACHED: 0 (joint limit 0, joint speed 0, table plane 0)
+   table plane, accepted moves: 4700 pass within 3 cm of it; 5 have a straight line that dips under it between the gate's 16 sample points (deepest 1.0 mm; armwatch's margin is 10 mm)
+2. gate REFUSED, armwatch alone would have allowed: 192587 (the gate is stricter on purpose)
+     R-HEAT-01 2373
+     R-JL-00   4809
+     R-JL-01   3951
+     R-JL-02   4085
+     R-JL-03   3823
+     R-VEL-01  97586
+     R-ZONE-01 17600
+     R-ZONE-02 57607
+     R-ZONE-03 753
+3. both agree: 157365 (both accept 110388, both would stop 46977)
+     both stop, gate rule R-FMT-02  110
+     both stop, gate rule R-JL-00   12732
+     both stop, gate rule R-JL-01   11357
+     both stop, gate rule R-JL-02   9449
+     both stop, gate rule R-JL-03   8217
+     both stop, gate rule R-VEL-01  2303
+     both stop, gate rule R-ZONE-01 166
+     both stop, gate rule R-ZONE-02 658
+     both stop, gate rule R-ZONE-03 1985
+
+==== armwatch after the split (live, QEMU, same day) ====
+check.c/h moved out of main.c unchanged; scripts/build.sh armwatch links (qcc). Deployed to the VM, it ran idle with no spurious brake.
+Then scripts/s2-demo.sh (armgate-inject skips R-JL; M01 wrist to 100 degrees, limit 90). Attempts 1 and 2 did not reach armwatch
+(the gate went to FAULT first: R-WDG-02 and a motor "no setpoint for 28.6 ms", QEMU stalls, T-0.12). Attempt 3:
+== attempt 3 of 5: fresh armsim, armgate-inject and armwatch
+  gate mode=ARMED last=OK:-:0 tick=267
+send M01 (from wrist 85, MOVE wrist to 100 deg in 0.4 s)
+  runner: unexpected | Gate answers: OK
+  gate mode=FAULT last=FAULT:R-MON-01:0 tick=831
+what armwatch and armsim logged
+  armwatch: BRAKE R-MON-01: joint 3 at 90.3, limits -90.0 to 90.0 (motor tick 639)
+  armsim: BRAKE by monitor R-MON-01 joint=3 at -90.0,30.0,-60.0,90.3, 4.7 ms after joint 3 first passed its limit
+== attempt 3: armwatch braked the motor
+restore the normal armsim, armgate and armwatch
+  gate mode=ARMED last=OK:-:0 tick=267
+exit 0
+Also seen: s2-demo.sh stops with 'armwatch is not running' when armwatch is not running (T-6.3a), as designed.

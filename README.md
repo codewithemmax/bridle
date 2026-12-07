@@ -126,12 +126,15 @@ For Claude, set `PLANNER=claude` and `BRIDLE_LLM_KEY` in `.env`. The planner goe
 ```sh
 scripts/test.sh               # gate rules (gcc), host, web
 scripts/fuzz.sh 600           # 10 minutes of fuzzing validate.c
+scripts/crosscheck.sh         # random moves: the gate against armwatch's own checks (about 2 minutes)
 host/.venv/bin/python tools/replay.py traces/gate.log
 scripts/fetch-gate-log.sh     # copy the gate's log to traces/audit/ for the Audit and replay screen
 scripts/trace.sh              # Timing traces on the VM (operator, over ssh)
 ```
 
 The Audit and replay screen reads a copy of the gate's log, whose records are linked by SHA-256, and replays it through the same `validate.c`. The chain is tamper-evident, not tamper-proof: a changed, removed or inserted record in the middle breaks it, but someone who can rewrite the file from that point can recompute it, and a cut tail cannot be seen unless the latest hash was noted down elsewhere.
+
+In 5 random runs of 100,000 scenarios each (1,748,917 moves, simulated in this test, not exhaustive), the gate accepted no move that armwatch's own joint, speed and table checks would have stopped; the gate's 16-point table check let a straight line dip at most 1.0 mm under the plane between its sample points, against armwatch's 10 mm margin.
 
 Voice uses the browser's speech recognition, which in Chrome and Edge runs in the browser maker's cloud. Typing always works.
 
